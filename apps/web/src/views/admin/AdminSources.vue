@@ -4,6 +4,7 @@ import { adminApi, ApiError } from '@/api/client'
 import type { SourceData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import { formatDate, relativeTime } from '@/utils/format'
+import { t } from '@/utils/i18n'
 
 interface RunResult {
   name: string
@@ -22,22 +23,23 @@ const runResult = ref<RunResult | null>(null)
 const runResultText = computed(() => (runResult.value ? JSON.stringify(runResult.value.data, null, 2) : ''))
 
 const statusLabels: Record<string, string> = {
-  healthy: '健康',
-  degraded: '异常',
-  idle: '空闲',
-  disabled: '停用',
+  healthy: 'src.statusHealthy',
+  degraded: 'src.statusDegraded',
+  idle: 'src.statusIdle',
+  disabled: 'src.statusDisabled',
 }
 
 const runStatusLabels: Record<string, string> = {
-  succeeded: '成功',
-  partial: '部分成功',
-  failed: '失败',
-  running: '运行中',
-  queued: '排队中',
+  succeeded: 'src.runSucceeded',
+  partial: 'src.runPartial',
+  failed: 'src.runFailedStatus',
+  running: 'src.runRunning',
+  queued: 'src.runQueued',
 }
 
 function statusLabel(status: string): string {
-  return statusLabels[status] ?? status
+  const key = statusLabels[status]
+  return key ? t(key) : status
 }
 
 function statusChip(status: string): string {
@@ -48,7 +50,8 @@ function statusChip(status: string): string {
 }
 
 function runStatusLabel(status: string): string {
-  return runStatusLabels[status] ?? status
+  const key = runStatusLabels[status]
+  return key ? t(key) : status
 }
 
 async function load(silent = false) {
@@ -58,7 +61,7 @@ async function load(silent = false) {
     const res = await adminApi.sources()
     sources.value = res.data
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : '加载数据源失败'
+    error.value = err instanceof ApiError ? err.message : t('src.loadFailed')
   } finally {
     if (!silent) loading.value = false
   }
@@ -67,14 +70,14 @@ async function load(silent = false) {
 async function toggle(source: SourceData) {
   if (toggleBusy.value || runBusy.value) return
   const next = !source.enabled
-  if (!window.confirm(`确认${next ? '启用' : '停用'}数据源「${source.name}」？`)) return
+  if (!window.confirm(`${t('src.confirmTogglePre')}${next ? t('src.enable') : t('src.disable')}${t('src.confirmToggleMid')}${source.name}${t('src.confirmToggleEnd')}`)) return
   toggleBusy.value = source.id
   actionError.value = null
   try {
     const res = await adminApi.toggleSource(source.id, next)
     source.enabled = res.data.enabled
   } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : '切换数据源状态失败'
+    actionError.value = err instanceof ApiError ? err.message : t('src.toggleFailed')
   } finally {
     toggleBusy.value = null
   }
@@ -82,7 +85,7 @@ async function toggle(source: SourceData) {
 
 async function run(source: SourceData) {
   if (runBusy.value || toggleBusy.value) return
-  if (!window.confirm(`立即采集「${source.name}」？\n手动运行是同步任务，可能耗时约 30 秒，期间请勿关闭页面。`)) return
+  if (!window.confirm(`${t('src.confirmRunPre')}${source.name}${t('src.confirmRunMid')}`)) return
   runBusy.value = source.key
   actionError.value = null
   runResult.value = null
@@ -91,7 +94,7 @@ async function run(source: SourceData) {
     runResult.value = { name: source.name, data: res.data }
     await load(true)
   } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : '手动采集失败'
+    actionError.value = err instanceof ApiError ? err.message : t('src.runFailed')
   } finally {
     runBusy.value = null
   }
@@ -106,8 +109,8 @@ onMounted(() => {
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">数据源</h1>
-        <p class="page-sub">查看采集健康度、最近错误，并手动触发单次采集。手动采集为同步任务，可能耗时约 30 秒。</p>
+        <h1 class="page-title">{{ t('src.title') }}</h1>
+        <p class="page-sub">{{ t('src.subtitle') }}</p>
       </div>
     </header>
 
@@ -115,24 +118,24 @@ onMounted(() => {
 
     <div class="panel">
       <div class="panel-head">
-        <h2 class="panel-title">采集来源</h2>
-        <span class="panel-more">{{ sources.length }} 个来源</span>
+        <h2 class="panel-title">{{ t('src.sourcesTitle') }}</h2>
+        <span class="panel-more">{{ sources.length }} {{ t('src.sourcesUnit') }}</span>
       </div>
 
       <DataState v-if="loading" state="loading" />
       <DataState v-else-if="error" state="error" :message="error" />
-      <DataState v-else-if="!sources.length" state="empty" title="暂无数据源" message="请检查后端初始化或采集配置。" />
+      <DataState v-else-if="!sources.length" state="empty" :title="t('src.emptyTitle')" :message="t('src.emptyMessage')" />
       <div v-else class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>来源</th>
-              <th>状态</th>
-              <th>启用</th>
-              <th>最近成功</th>
-              <th>最近错误</th>
-              <th>上次运行</th>
-              <th>操作</th>
+              <th>{{ t('src.colSource') }}</th>
+              <th>{{ t('src.colStatus') }}</th>
+              <th>{{ t('src.colEnabled') }}</th>
+              <th>{{ t('src.colLastSuccess') }}</th>
+              <th>{{ t('src.colLastError') }}</th>
+              <th>{{ t('src.colLastRun') }}</th>
+              <th>{{ t('src.colActions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -153,7 +156,7 @@ onMounted(() => {
                   @click="toggle(source)"
                 >
                   <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                  {{ source.enabled ? '已启用' : '已停用' }}
+                  {{ source.enabled ? t('src.enabled') : t('src.disabled') }}
                 </button>
               </td>
               <td class="nowrap">
@@ -168,7 +171,7 @@ onMounted(() => {
               <td>
                 <template v-if="source.last_run">
                   <div class="nowrap">{{ runStatusLabel(source.last_run.status) }} · {{ relativeTime(source.last_run.started_at) }}</div>
-                  <div class="sub">读 {{ source.last_run.read_count }} / 新增 {{ source.last_run.created_count }} / 更新 {{ source.last_run.updated_count }}</div>
+                  <div class="sub">{{ t('src.read') }} {{ source.last_run.read_count }} / {{ t('src.created') }} {{ source.last_run.created_count }} / {{ t('src.updated') }} {{ source.last_run.updated_count }}</div>
                 </template>
                 <span v-else class="sub">—</span>
               </td>
@@ -177,10 +180,10 @@ onMounted(() => {
                   class="btn btn-ghost btn-sm"
                   type="button"
                   :disabled="runBusy !== null || toggleBusy !== null"
-                  title="立即同步采集此来源"
+                  :title="t('src.runNowTitle')"
                   @click="run(source)"
                 >
-                  {{ runBusy === source.key ? '采集中…' : '立即采集' }}
+                  {{ runBusy === source.key ? t('src.running') : t('src.runNow') }}
                 </button>
               </td>
             </tr>
@@ -191,7 +194,7 @@ onMounted(() => {
 
     <section v-if="runResult" class="panel" style="margin-top: var(--gap)">
       <div class="panel-head">
-        <h2 class="panel-title">最近一次手动采集结果</h2>
+        <h2 class="panel-title">{{ t('src.runResultTitle') }}</h2>
         <span class="panel-more">{{ runResult.name }}</span>
       </div>
       <div class="panel-body">
@@ -200,7 +203,7 @@ onMounted(() => {
     </section>
 
     <p class="chart-note" style="padding-top: 14px">
-      手动采集会同步写入采集记录与审核日志；若来源接口较慢，按钮会保持「采集中」状态直到请求返回。
+      {{ t('src.footNote') }}
     </p>
   </div>
 </template>

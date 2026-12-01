@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { adminApi, ApiError } from '@/api/client'
 import DataState from '@/components/DataState.vue'
 import { formatDate, formatNumber } from '@/utils/format'
+import { t } from '@/utils/i18n'
 
 interface ReportRow {
   id: string
@@ -24,12 +25,13 @@ const actionError = ref<string | null>(null)
 const actionNotice = ref<string | null>(null)
 
 const statusLabels: Record<string, string> = {
-  draft: '草稿',
-  published: '已发布',
+  draft: 'reports.statusDraft',
+  published: 'reports.statusPublished',
 }
 
 function statusLabel(status: string): string {
-  return statusLabels[status] ?? status
+  const key = statusLabels[status]
+  return key ? t(key) : status
 }
 
 function statusChip(status: string): string {
@@ -44,7 +46,7 @@ async function load() {
     const res = await adminApi.reports()
     reports.value = res.data
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : '加载日报列表失败'
+    error.value = err instanceof ApiError ? err.message : t('reports.loadFailed')
   } finally {
     loading.value = false
   }
@@ -52,17 +54,17 @@ async function load() {
 
 async function buildReport() {
   if (buildBusy.value || publishBusy.value) return
-  if (!window.confirm('生成今日日报草稿？生成后仍为草稿，不会自动公开。')) return
+  if (!window.confirm(t('reports.confirmBuild'))) return
   buildBusy.value = true
   actionError.value = null
   actionNotice.value = null
   try {
     const res = await adminApi.buildReport()
-    const date = typeof res.data.report_date === 'string' ? res.data.report_date : '今日'
-    actionNotice.value = `${date} 草稿已生成，请确认内容后再发布。`
+    const date = typeof res.data.report_date === 'string' ? res.data.report_date : t('reports.today')
+    actionNotice.value = `${t('reports.buildDonePre')}${date}${t('reports.buildDonePost')}`
     await load()
   } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : '生成日报草稿失败'
+    actionError.value = err instanceof ApiError ? err.message : t('reports.buildFailed')
   } finally {
     buildBusy.value = false
   }
@@ -70,16 +72,16 @@ async function buildReport() {
 
 async function publish(report: ReportRow) {
   if (publishBusy.value || buildBusy.value) return
-  if (!window.confirm(`确认发布《${report.title}》？\n发布后前台将立即可见，并写入审核日志。`)) return
+  if (!window.confirm(`${t('reports.confirmPublishPre')}${report.title}${t('reports.confirmPublishPost')}`)) return
   publishBusy.value = report.id
   actionError.value = null
   actionNotice.value = null
   try {
     await adminApi.publishReport(report.id)
-    actionNotice.value = `《${report.title}》已发布。`
+    actionNotice.value = `${t('reports.publishedPre')}${report.title}${t('reports.publishedPost')}`
     await load()
   } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : '发布日报失败'
+    actionError.value = err instanceof ApiError ? err.message : t('reports.publishFailed')
   } finally {
     publishBusy.value = null
   }
@@ -94,11 +96,11 @@ onMounted(() => {
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">每日日报</h1>
-        <p class="page-sub">生成今日情报草稿，核对后再发布到前台。草稿默认不公开。</p>
+        <h1 class="page-title">{{ t('reports.title') }}</h1>
+        <p class="page-sub">{{ t('reports.subtitle') }}</p>
       </div>
       <button class="btn btn-primary btn-sm" type="button" :disabled="buildBusy || publishBusy !== null" @click="buildReport">
-        {{ buildBusy ? '生成中…' : '生成今日草稿' }}
+        {{ buildBusy ? t('reports.building') : t('reports.build') }}
       </button>
     </header>
 
@@ -107,23 +109,23 @@ onMounted(() => {
 
     <div class="panel">
       <div class="panel-head">
-        <h2 class="panel-title">日报列表</h2>
-        <span class="panel-more">最近 30 份</span>
+        <h2 class="panel-title">{{ t('reports.list') }}</h2>
+        <span class="panel-more">{{ t('reports.recent30') }}</span>
       </div>
 
       <DataState v-if="loading" state="loading" />
       <DataState v-else-if="error" state="error" :message="error" />
-      <DataState v-else-if="!reports.length" state="empty" title="暂无日报" message="点击「生成今日草稿」创建第一份日报。" />
+      <DataState v-else-if="!reports.length" state="empty" :title="t('reports.emptyTitle')" :message="t('reports.emptyMessage')" />
       <div v-else class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>日期</th>
-              <th>标题</th>
-              <th>状态</th>
-              <th class="num">条目</th>
-              <th>发布时间</th>
-              <th>操作</th>
+              <th>{{ t('reports.colDate') }}</th>
+              <th>{{ t('reports.colTitle') }}</th>
+              <th>{{ t('reports.colStatus') }}</th>
+              <th class="num">{{ t('reports.colItems') }}</th>
+              <th>{{ t('reports.colPublishedAt') }}</th>
+              <th>{{ t('reports.colActions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -141,9 +143,9 @@ onMounted(() => {
                   :disabled="publishBusy !== null || buildBusy"
                   @click="publish(report)"
                 >
-                  {{ publishBusy === report.id ? '发布中…' : '发布' }}
+                  {{ publishBusy === report.id ? t('reports.publishing') : t('reports.publish') }}
                 </button>
-                <span v-else class="muted">已公开</span>
+                <span v-else class="muted">{{ t('reports.publicNow') }}</span>
               </td>
             </tr>
           </tbody>
@@ -153,13 +155,11 @@ onMounted(() => {
 
     <section class="panel" style="margin-top: var(--gap)">
       <div class="panel-head">
-        <h2 class="panel-title">发布口径</h2>
+        <h2 class="panel-title">{{ t('reports.policyTitle') }}</h2>
       </div>
       <div class="panel-body">
         <p class="note">
-          草稿默认不公开，发布会写入审核日志。生成草稿只组装当日已发布情报与统计，不会改变前台内容；只有发布后，日报才会在
-          <RouterLink to="/daily" target="_blank" rel="noopener noreferrer">每日情报</RouterLink>
-          页面展示。
+          {{ t('reports.policyA') }}<RouterLink to="/daily" target="_blank" rel="noopener noreferrer">{{ t('nav.daily') }}</RouterLink>{{ t('reports.policyB') }}
         </p>
       </div>
     </section>

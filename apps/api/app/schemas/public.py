@@ -412,3 +412,29 @@ class SubmissionIn(BaseModel):
 class SubmissionOut(BaseModel):
     status: str
     repo_full_name: str
+
+
+class AnalyticsDay(BaseModel):
+    view_date: date
+    visitors: int
+    views: int
+
+
+class AnalyticsPath(BaseModel):
+    path: str
+    visitors: int
+    views: int
+
+
+class AdminAnalytics(BaseModel):
+    today_visitors: int
+    today_views: int
+    yesterday_visitors: int
+    last7_visitors: int
+    last30_visitors: int
+    days: list[AnalyticsDay] = []
+    top_paths: list[AnalyticsPath] = []
+
+
+class PageViewIn(BaseModel):
+    path: str = Field(min_length=1, max_length=300)

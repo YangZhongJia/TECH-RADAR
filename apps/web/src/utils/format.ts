@@ -1,4 +1,6 @@
-const numberFormatter = new Intl.NumberFormat('zh-CN')
+import { localeSignal, t } from '@/utils/i18n'
+
+const numberFormatter = new Intl.NumberFormat()
 
 export function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—'
@@ -23,7 +25,7 @@ export function formatDate(value: string | null | undefined, withTime = false): 
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(localeSignal.value, {
     timeZone: 'Asia/Shanghai',
     year: 'numeric',
     month: '2-digit',
@@ -36,7 +38,7 @@ export function formatDayMonth(value: string | null | undefined): string {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric' }).format(date)
+  return new Intl.DateTimeFormat(localeSignal.value, { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric' }).format(date)
 }
 
 export function relativeTime(value: string | null | undefined): string {
@@ -45,53 +47,62 @@ export function relativeTime(value: string | null | undefined): string {
   if (Number.isNaN(date.getTime())) return '—'
   const diff = Date.now() - date.getTime()
   const minutes = Math.round(diff / 60000)
-  if (minutes < 1) return '刚刚'
-  if (minutes < 60) return `${minutes} 分钟前`
+  if (minutes < 1) return t('time.justNow')
+  if (minutes < 60) return `${minutes} ${t('time.minutesAgo')}`
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours} 小时前`
+  if (hours < 24) return `${hours} ${t('time.hoursAgo')}`
   const days = Math.round(hours / 24)
-  if (days < 30) return `${days} 天前`
+  if (days < 30) return `${days} ${t('time.daysAgo')}`
   return formatDate(value)
 }
 
-export function shortWindow(window: string | null | undefined): string {
-  if (!window) return '未标注'
-  const map: Record<string, string> = {
-    '24h': '24 小时',
-    '7d': '7 天',
-    '30d': '30 天',
-    '90d': '90 天',
-    weekly: '7 天',
-    attention: '社区关注度',
-    observation: '观察指数',
-  }
-  return map[window] ?? window
+const windowKeys: Record<string, string> = {
+  '24h': 'window.24h',
+  '7d': 'window.7d',
+  '30d': 'window.30d',
+  '90d': 'window.90d',
+  weekly: 'window.weekly',
+  attention: 'window.attention',
+  observation: 'window.observation',
 }
 
-export const categoryNames: Record<string, string> = {
-  ai: 'AI',
-  ai_agent: 'AI Agent',
-  llm: '大模型',
-  developer_tools: '开发工具',
-  testing: '软件测试',
-  product_design: '产品设计',
-  documentation: '技术文档',
-  security: '安全',
-  infrastructure: '基础设施',
-  research: '研究论文',
+export function shortWindow(window: string | null | undefined): string {
+  if (!window) return t('window.unknown')
+  const key = windowKeys[window]
+  return key ? t(key) : window
+}
+
+const categoryKeys: Record<string, string> = {
+  ai: 'category.ai',
+  ai_agent: 'category.ai_agent',
+  llm: 'category.llm',
+  developer_tools: 'category.developer_tools',
+  testing: 'category.testing',
+  product_design: 'category.product_design',
+  documentation: 'category.documentation',
+  security: 'category.security',
+  infrastructure: 'category.infrastructure',
+  research: 'category.research',
 }
 
 export function categoryName(key: string | null | undefined): string {
-  if (!key) return '未分类'
-  return categoryNames[key] ?? key
+  if (!key) return t('category.none')
+  const messageKey = categoryKeys[key]
+  return messageKey ? t(messageKey) : key
 }
 
-export const recommendationLabels: Record<string, string> = {
-  worth_trying: '值得尝试',
-  worth_exploring: '值得研究',
-  worth_saving: '值得收藏',
-  for_reference: '仅供了解',
-  needs_review: '证据不足',
+const recommendationKeys: Record<string, string> = {
+  worth_trying: 'rec.worth_trying',
+  worth_exploring: 'rec.worth_exploring',
+  worth_saving: 'rec.worth_saving',
+  for_reference: 'rec.for_reference',
+  needs_review: 'rec.needs_review',
+}
+
+export function recommendationLabel(key: string | null | undefined): string {
+  if (!key) return t('common.unlabeled')
+  const messageKey = recommendationKeys[key]
+  return messageKey ? t(messageKey) : key
 }
 
 export function initials(name: string): string {

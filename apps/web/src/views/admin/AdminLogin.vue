@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { adminApi, ApiError, setCsrfToken } from '@/api/client'
+import { t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,7 +22,7 @@ async function submit() {
   if (loading.value) return
   error.value = null
   if (!username.value.trim() || !password.value) {
-    error.value = '请输入账号与密码'
+    error.value = t('admin.loginMissing')
     return
   }
   loading.value = true
@@ -30,7 +31,7 @@ async function submit() {
     setCsrfToken(res.data.csrf_token)
     await router.replace(targetPath())
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : '登录失败，请稍后重试'
+    error.value = err instanceof ApiError ? err.message : t('admin.loginFailed')
   } finally {
     loading.value = false
   }
@@ -50,34 +51,34 @@ async function submit() {
         </span>
         <div>
           <strong>TECH RADAR</strong>
-          <span>管理控制台登录</span>
+          <span>{{ t('admin.loginTitle') }}</span>
         </div>
       </div>
 
-      <p class="login-note">使用管理员账号登录，审核并发布真实采集内容。</p>
+      <p class="login-note">{{ t('admin.loginNote') }}</p>
 
       <form class="login-form" @submit.prevent="submit">
         <label class="field">
-          <span>账号</span>
+          <span>{{ t('admin.username') }}</span>
           <input
             v-model="username"
             class="input"
             type="text"
             name="username"
             autocomplete="username"
-            placeholder="管理员邮箱或用户名"
+            :placeholder="t('admin.usernamePlaceholder')"
             :disabled="loading"
           />
         </label>
         <label class="field">
-          <span>密码</span>
+          <span>{{ t('admin.password') }}</span>
           <input
             v-model="password"
             class="input"
             type="password"
             name="password"
             autocomplete="current-password"
-            placeholder="请输入密码"
+            :placeholder="t('admin.passwordPlaceholder')"
             :disabled="loading"
           />
         </label>
@@ -85,11 +86,11 @@ async function submit() {
         <p v-if="error" class="login-error" role="alert">{{ error }}</p>
 
         <button class="btn btn-primary login-submit" type="submit" :disabled="loading">
-          {{ loading ? '登录中…' : '登录' }}
+          {{ loading ? t('admin.loggingIn') : t('admin.login') }}
         </button>
       </form>
 
-      <p class="login-foot">会话通过 HttpOnly Cookie 维持，操作会自动附带 CSRF 令牌。</p>
+      <p class="login-foot">{{ t('admin.loginFoot') }}</p>
     </div>
   </div>
 </template>

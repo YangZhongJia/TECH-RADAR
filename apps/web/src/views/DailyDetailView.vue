@@ -5,6 +5,8 @@ import { api, ApiError } from '@/api/client'
 import type { DailyReportData, DailySummary, IntelligenceCardData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import { categoryName, formatDate, formatNumber, relativeTime } from '@/utils/format'
+import { t } from '@/utils/i18n'
+import { reportHeading, reportIntro, sectionTitle } from '@/utils/labels'
 
 const route = useRoute()
 const loading = ref(true)
@@ -16,13 +18,17 @@ const reports = ref<DailySummary[]>([])
 const date = computed(() => String(route.params.date ?? ''))
 
 const itemTypeLabels: Record<string, string> = {
-  project: '项目',
-  discussion: '讨论',
-  paper: '论文',
-  model: '模型',
-  agent: 'Agent',
-  tool: '工具',
-  release: '发布',
+  project: 'intelType.project',
+  discussion: 'intelType.discussion',
+  paper: 'intelType.paper',
+  model: 'intelType.model',
+  agent: 'intelType.agent',
+  tool: 'intelType.tool',
+  release: 'intelType.release',
+}
+
+function itemTypeLabel(type: string): string {
+  return itemTypeLabels[type] ? t(itemTypeLabels[type]) : type
 }
 
 const listIndex = computed(() => reports.value.findIndex((entry) => entry.report_date === date.value))
@@ -57,7 +63,7 @@ async function load() {
   } else if (reportResult.reason instanceof ApiError && reportResult.reason.status === 404) {
     notFound.value = true
   } else {
-    error.value = reportResult.reason instanceof ApiError ? reportResult.reason.message : '加载日报失败'
+    error.value = reportResult.reason instanceof ApiError ? reportResult.reason.message : t('daily.title')
   }
   loading.value = false
 }
@@ -74,89 +80,89 @@ watch(() => route.params.date, load, { immediate: true })
       <header class="page-head">
         <div>
           <p class="page-sub">{{ formatDate(report?.report_date ?? date) }}</p>
-          <h1 class="page-title">{{ report?.title ?? '每日情报' }}</h1>
+          <h1 class="page-title">{{ report ? reportHeading(report.report_date, report.title) : t('daily.title') }}</h1>
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 8px">
           <RouterLink v-if="newer" class="btn btn-ghost btn-sm" :to="`/daily/${newer.report_date}`">
-            ← 更新一期
+            {{ t('dailyDetail.newer') }}
           </RouterLink>
           <RouterLink v-if="older" class="btn btn-ghost btn-sm" :to="`/daily/${older.report_date}`">
-            更早一期 →
+            {{ t('dailyDetail.older') }}
           </RouterLink>
-          <RouterLink class="btn btn-ghost btn-sm" to="/daily">返回日报列表</RouterLink>
+          <RouterLink class="btn btn-ghost btn-sm" to="/daily">{{ t('dailyDetail.back') }}</RouterLink>
         </div>
       </header>
 
       <DataState
         v-if="notFound || !report"
         state="empty"
-        title="未找到该日报"
-        :message="`${date} 没有已发布的日报。日报需经人工审核后才会公开，请从日报列表选择其他日期。`"
+        :title="t('dailyDetail.notFoundTitle')"
+        :message="t('dailyDetail.notFoundPrefix') + date + t('dailyDetail.notFoundSuffix')"
       />
 
       <template v-else>
         <div class="panel">
           <div class="panel-body">
-            <p v-if="report.intro" class="prose" style="margin: 0 0 12px">{{ report.intro }}</p>
+            <p v-if="report.intro" class="prose" style="margin: 0 0 12px">{{ reportIntro(report.report_date, report.stats.partial, report.intro) }}</p>
             <div class="detail-meta">
-              <span class="chip success">已发布</span>
-              <span v-if="report.stats.partial === true" class="chip warning">当日进行中</span>
+              <span class="chip success">{{ t('daily.statusPublished') }}</span>
+              <span v-if="report.stats.partial === true" class="chip warning">{{ t('daily.statusInProgress') }}</span>
               <span class="chip">{{ report.timezone }}</span>
-              <span class="chip">发布 {{ formatDate(report.published_at, true) }}</span>
-              <span class="chip">生成 {{ formatDate(report.generated_at, true) }}</span>
+              <span class="chip">{{ t('dailyDetail.publishedAt') }} {{ formatDate(report.published_at, true) }}</span>
+              <span class="chip">{{ t('dailyDetail.generatedAt') }} {{ formatDate(report.generated_at, true) }}</span>
             </div>
           </div>
         </div>
 
-        <section class="metric-strip" aria-label="日报统计">
+        <section class="metric-strip" :aria-label="t('daily.dailyStats')">
           <article class="metric">
             <div style="min-width: 0">
               <div class="metric-value">{{ formatNumber(stat('items')) }}</div>
-              <div class="metric-label">条目</div>
-              <div class="metric-window">本期全部情报</div>
+              <div class="metric-label">{{ t('daily.statItems') }}</div>
+              <div class="metric-window">{{ t('daily.statItemsWindow') }}</div>
             </div>
           </article>
           <article class="metric">
             <div style="min-width: 0">
               <div class="metric-value">{{ formatNumber(stat('projects')) }}</div>
-              <div class="metric-label">项目</div>
-              <div class="metric-window">GitHub 仓库</div>
+              <div class="metric-label">{{ t('daily.statProjects') }}</div>
+              <div class="metric-window">{{ t('daily.statProjectsWindow') }}</div>
             </div>
           </article>
           <article class="metric">
             <div style="min-width: 0">
               <div class="metric-value">{{ formatNumber(stat('discussions')) }}</div>
-              <div class="metric-label">讨论</div>
-              <div class="metric-window">社区与技术讨论</div>
+              <div class="metric-label">{{ t('daily.statDiscussions') }}</div>
+              <div class="metric-window">{{ t('daily.statDiscussionsWindow') }}</div>
             </div>
           </article>
           <article class="metric">
             <div style="min-width: 0">
               <div class="metric-value">{{ formatNumber(stat('papers')) }}</div>
-              <div class="metric-label">论文</div>
-              <div class="metric-window">arXiv 新提交</div>
+              <div class="metric-label">{{ t('daily.statPapers') }}</div>
+              <div class="metric-window">{{ t('daily.statPapersWindow') }}</div>
             </div>
           </article>
           <article class="metric">
             <div style="min-width: 0">
-              <div class="metric-value">{{ report.stats.partial === true ? '进行中' : '已完结' }}</div>
-              <div class="metric-label">当日状态</div>
+              <div class="metric-value">{{ report.stats.partial === true ? t('daily.statusRunning') : t('daily.statusComplete') }}</div>
+              <div class="metric-label">{{ t('daily.statStatus') }}</div>
               <div class="metric-window">{{ report.timezone }}</div>
             </div>
           </article>
         </section>
 
         <p class="chart-note" style="padding: 10px 0 0">
-          统计窗口为
+          {{ t('daily.windowPre') }}
           <span style="color: var(--fg)">{{ report.timezone }} 00:00–24:00</span>
-          自然日。当 stats.partial 为 true 时表示当日采集仍在进行，条目数会继续增长。
+          {{ t('daily.windowPost') }}
         </p>
 
         <DataState
           v-if="!report.sections.length"
           state="empty"
-          title="本期暂无条目"
-          message="该日报已发布，但审核通过的情报条目为空。"
+          :title="t('daily.emptySectionsTitle')"
+          :message="t('daily.emptySectionsMessage')"
         />
 
         <section
@@ -166,8 +172,8 @@ watch(() => route.params.date, load, { immediate: true })
           style="margin-top: var(--gap)"
         >
           <div class="panel-head">
-            <h2 class="panel-title">{{ section.title }}</h2>
-            <span class="panel-more">{{ section.items.length }} 条</span>
+            <h2 class="panel-title">{{ sectionTitle(section.section_key, section.title) }}</h2>
+            <span class="panel-more">{{ section.items.length }} {{ t('common.items') }}</span>
           </div>
           <div class="panel-body">
             <div class="card-grid">
@@ -180,14 +186,14 @@ watch(() => route.params.date, load, { immediate: true })
                 <div class="project-card-head">
                   <!-- Discussions/papers carry a coarse classifier category; the type chip is the honest label. -->
                   <span v-if="item.item_type !== 'discussion' && item.item_type !== 'paper'" class="chip accent">{{ categoryName(item.category) }}</span>
-                  <span class="chip">{{ itemTypeLabels[item.item_type] ?? item.item_type }}</span>
-                  <span v-if="item.ai_generated" class="chip warning" style="margin-left: auto">AI 整理</span>
+                  <span class="chip">{{ itemTypeLabel(item.item_type) }}</span>
+                  <span v-if="item.ai_generated" class="chip warning" style="margin-left: auto">{{ t('daily.aiGenerated') }}</span>
                 </div>
                 <div class="project-card-title">{{ item.title }}</div>
                 <p class="project-card-desc">{{ item.summary }}</p>
                 <div class="project-card-foot">
                   <span>{{ relativeTime(item.published_at || item.source_published_at || item.collected_at) }}</span>
-                  <span v-if="item.entity_slug" style="margin-left: auto">关联项目 →</span>
+                  <span v-if="item.entity_slug" style="margin-left: auto">{{ t('dailyDetail.relatedProject') }}</span>
                 </div>
               </RouterLink>
             </div>

@@ -6,6 +6,7 @@ import type { Topic } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import TopicGrid from '@/components/TopicGrid.vue'
 import { formatNumber } from '@/utils/format'
+import { t } from '@/utils/i18n'
 
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -21,7 +22,7 @@ async function load() {
     const res = await api.topics()
     topics.value = res.data
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : '加载主题索引失败'
+    error.value = err instanceof ApiError ? err.message : t('topic.loadIndexFailed')
   } finally {
     loading.value = false
   }
@@ -34,12 +35,12 @@ onMounted(load)
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">主题索引</h1>
+        <h1 class="page-title">{{ t('topic.backToIndex') }}</h1>
         <p class="page-sub">
-          主题由关键词规则从 GitHub topics 与项目描述中推导，用于组织已发布项目；它不是质量排名，也不代表编辑推荐。
+          {{ t('topic.note') }}
         </p>
       </div>
-      <RouterLink class="btn btn-ghost btn-sm" to="/methodology#topics">查看主题口径</RouterLink>
+      <RouterLink class="btn btn-ghost btn-sm" to="/methodology#topics">{{ t('method.topicsTitle') }}</RouterLink>
     </header>
 
     <DataState v-if="loading" state="loading" />
@@ -47,26 +48,26 @@ onMounted(load)
     <DataState
       v-else-if="!topics.length"
       state="empty"
-      title="暂无主题"
-      message="主题标签在项目采集与规则归一化后生成，采集任务完成后会自动出现。"
+      :title="t('searchPage.emptyTopicsTitle')"
+      :message="t('searchPage.emptyTopicsMessage')"
     />
     <template v-else>
       <section class="panel" style="margin-bottom: var(--gap)">
         <div class="panel-body" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: baseline">
-          <span class="metric-label">主题总数 <strong class="metric-value" style="font-size: 16px">{{ formatNumber(topics.length) }}</strong></span>
-          <span class="metric-label">有已发布项目 <strong class="metric-value" style="font-size: 16px">{{ formatNumber(activeTopics) }}</strong></span>
+          <span class="metric-label">{{ t('topics.totalTopics') }} <strong class="metric-value" style="font-size: 16px">{{ formatNumber(topics.length) }}</strong></span>
+          <span class="metric-label">{{ t('topics.withProjects') }} <strong class="metric-value" style="font-size: 16px">{{ formatNumber(activeTopics) }}</strong></span>
           <span class="metric-label">
-            覆盖项目计数合计 <strong class="metric-value" style="font-size: 16px">{{ formatNumber(coveredProjects) }}</strong>
+            {{ t('topics.coverageSum') }} <strong class="metric-value" style="font-size: 16px">{{ formatNumber(coveredProjects) }}</strong>
           </span>
-          <span class="metric-window" style="margin-left: auto">同一项目可归入多个主题，计数不可相加为项目总数</span>
+          <span class="metric-window" style="margin-left: auto">{{ t('topics.countNote') }}</span>
         </div>
       </section>
 
       <TopicGrid :topics="topics" />
 
       <p class="chart-note" style="padding-top: 14px">
-        计数为当前已发布项目数；数量为 0 的主题保留入口，等待后续采集补足。主题标签的判定规则见
-        <RouterLink class="inline-link" to="/methodology#topics">算法与数据口径</RouterLink>。
+        {{ t('topics.footerPre') }}
+        <RouterLink class="inline-link" to="/methodology#topics">{{ t('method.title') }}</RouterLink>{{ t('topics.footerPost') }}
       </p>
     </template>
   </div>

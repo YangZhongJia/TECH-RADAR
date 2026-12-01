@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { initials } from '@/utils/format'
+import { t } from '@/utils/i18n'
 
 const props = withDefaults(
   defineProps<{ src?: string | null; name: string; size?: number; label?: string }>(),
@@ -26,7 +27,7 @@ const style = computed(() => ({ width: `${props.size}px`, height: `${props.size}
     <img
       v-if="showImage"
       :src="src ?? undefined"
-      :alt="label ?? `${name} 的图标`"
+      :alt="label ?? `${name} · ${t('common.iconAlt')}`"
       loading="lazy"
       referrerpolicy="no-referrer"
       @error="failed = true"

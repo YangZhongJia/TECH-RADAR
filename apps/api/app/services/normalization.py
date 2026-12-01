@@ -313,10 +313,23 @@ def chinese_description(
     label = CATEGORY_LABELS.get(category_key or "", "开发工具")
     parts: list[str] = []
     source = (description or "").strip()
-    if source:
+    # A Chinese reader should not get a raw English README line as the summary.
+    # When the source description has no CJK characters, fall back to a short
+    # Chinese statement of what the project is, plus its declared topics.
+    # Judge the first clause, not the whole string: a mostly English README line
+    # with one Chinese aside (e.g. "Formerly Colleague Skill（原同事 Skill）")
+    # must not pass as a Chinese summary.
+    first_clause = re.split(r"[。.!?！？]", source, maxsplit=1)[0] if source else ""
+    cjk_chars = sum(1 for ch in first_clause if "\u4e00" <= ch <= "\u9fff")
+    has_cjk = cjk_chars >= max(4, len(first_clause) * 0.15)
+    topic_text = "、".join(TOPIC_LABELS[t] for t in topics[:3] if t in TOPIC_LABELS)
+    if source and has_cjk:
         parts.append(source.rstrip(" .。") + "。")
     else:
-        parts.append(f"{name} 是一个{label}方向的 GitHub 开源项目，来源未提供功能描述。")
+        head = f"{name} 是 {owner} 开源的{label}项目"
+        if topic_text:
+            head += f"，面向{topic_text}"
+        parts.append(head + "。")
 
     facts: list[str] = []
     if language:
@@ -325,7 +338,6 @@ def chinese_description(
         facts.append(f"{license_spdx} 许可")
     if stars:
         facts.append(f"GitHub Star {stars:,}")
-    topic_text = "、".join(TOPIC_LABELS[t] for t in topics[:3] if t in TOPIC_LABELS)
     if topic_text:
         facts.append(f"归在{topic_text}方向")
     if facts:

@@ -436,6 +436,29 @@ class ReviewAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class PageView(Base):
+    """One public page render, aggregated per day and path.
+
+    Stored per (day, path, visitor_hash) so "how many people visited today" is a
+    count of distinct visitors, not a count of requests. The hash is a salted
+    digest of IP + UA: it cannot be reversed, and it rotates daily.
+    """
+
+    __tablename__ = "page_views"
+    __table_args__ = (
+        Index("ix_page_views_day_path", "view_date", "path"),
+        UniqueConstraint("view_date", "path", "visitor_hash", name="uq_page_views_visitor"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    view_date: Mapped[date] = mapped_column(Date, nullable=False)
+    path: Mapped[str] = mapped_column(String(300), nullable=False)
+    visitor_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    hits: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class Submission(Base):
     """A visitor-suggested repository, waiting for an operator to triage it.
 

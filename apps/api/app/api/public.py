@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import UTC, date, datetime
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import Text, cast, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import AppError
-from app.db.models import Agent, AIModel, Project, RankingDefinition, Submission
+from app.db.models import Agent, AIModel, PageView, Project, RankingDefinition, Submission
 from app.db.session import get_db
 from app.schemas.public import (
     DailyReportOut,
@@ -18,6 +21,7 @@ from app.schemas.public import (
     Meta,
     MetricSeries,
     ModelDetail,
+    PageViewIn,
     SearchResults,
     SubmissionIn,
     SubmissionOut,
@@ -398,6 +402,9 @@ def search(
 
 GITHUB_REPO_RE = re.compile(r"^https://github\.com/([\w.-]+)/([\w.-]+)/?$")
 
+# Crawlers that execute the SPA would otherwise inflate visitor counts.
+BOT_MARKERS = ("bot", "spider", "crawler", "headless", "lighthouse", "pingdom", "monitor")
+
 
 @router.post("/submissions", status_code=201)
 def create_submission(payload: SubmissionIn, request: Request, db: Session = Depends(get_db)):
@@ -422,3 +429,36 @@ def create_submission(payload: SubmissionIn, request: Request, db: Session = Dep
     db.add(row)
     db.commit()
     return envelope(request, SubmissionOut(status=row.status, repo_full_name=full_name))
+
+
+@router.post("/pageviews", status_code=204)
+def record_page_view(payload: PageViewIn, request: Request, db: Session = Depends(get_db)):
+    """Record one public page render. The SPA calls this on every route change.
+
+    The visitor is a day-scoped salted hash of IP + user agent, so counting
+    distinct people per day needs no cookie and no long-lived identifier.
+    """
+    path = payload.path.split("?")[0][:300]
+    if not path.startswith("/") or path.startswith(("/admin", "/api")):
+        return Response(status_code=204)
+    ua = request.headers.get("user-agent", "").lower()
+    if any(marker in ua for marker in BOT_MARKERS):
+        return Response(status_code=204)
+
+    now = datetime.now(UTC)
+    day = now.astimezone(ZoneInfo(settings.timezone)).date()
+    raw = f"{settings.secret_key}|{day.isoformat()}|{request.client.host if request.client else ''}|{ua}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    row = db.execute(
+        select(PageView).where(
+            PageView.view_date == day, PageView.path == path, PageView.visitor_hash == digest
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        db.add(PageView(view_date=day, path=path, visitor_hash=digest, hits=1))
+    else:
+        row.hits += 1
+        row.last_seen_at = now
+    db.commit()
+    return Response(status_code=204)

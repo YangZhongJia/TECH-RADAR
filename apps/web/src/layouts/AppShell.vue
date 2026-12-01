@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import SearchDialog from '@/components/SearchDialog.vue'
 import LanguageMenu from '@/components/LanguageMenu.vue'
-import { t } from '@/utils/i18n'
+import { localeSignal, t } from '@/utils/i18n'
 import { applyTheme, readTheme, type Theme } from '@/utils/theme'
 
 const route = useRoute()
@@ -27,7 +27,7 @@ const nav = [
 ]
 
 const today = computed(() =>
-  new Intl.DateTimeFormat('zh-CN', {
+  new Intl.DateTimeFormat(localeSignal.value, {
     timeZone: 'Asia/Shanghai',
     year: 'numeric',
     month: 'long',
@@ -67,7 +67,7 @@ onMounted(() => {
 
 <template>
   <div class="shell">
-    <aside class="sidebar" :class="{ open: navOpen }" aria-label="主导航">
+    <aside class="sidebar" :class="{ open: navOpen }" :aria-label="t('shell.mainNav')">
       <RouterLink to="/" class="brand" @click="navOpen = false">
         <span class="brand-mark" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -76,7 +76,7 @@ onMounted(() => {
             <path d="M12 12l7-5" stroke-linecap="round" />
           </svg>
         </span>
-        <span class="brand-name">TECH RADAR<span>技术情报</span></span>
+        <span class="brand-name">TECH RADAR<span>{{ t('shell.tagline') }}</span></span>
       </RouterLink>
 
       <nav>
@@ -107,30 +107,30 @@ onMounted(() => {
       </nav>
 
       <div class="sidebar-foot">
-        <p>数据来自 GitHub、Hugging Face、Hacker News、arXiv、SWE-bench 的公开接口。</p>
-        <p style="margin-top: 6px">AI 整理内容均经人工审核后发布。</p>
+        <p>{{ t('shell.sideSources') }}</p>
+        <p style="margin-top: 6px">{{ t('shell.sideReview') }}</p>
       </div>
     </aside>
 
     <div class="main">
       <header class="topbar">
-        <button class="icon-btn mobile-nav-toggle" aria-label="打开导航" @click="navOpen = !navOpen">
+        <button class="icon-btn mobile-nav-toggle" :aria-label="t('shell.openNav')" @click="navOpen = !navOpen">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" /></svg>
         </button>
         <button class="search-trigger" type="button" @click="searchOpen = true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><path d="m16.5 16.5 4 4" stroke-linecap="round" /></svg>
-          <span class="search-label">搜索项目、技术或关键词…</span>
+          <span class="search-label">{{ t('shell.searchPlaceholder') }}</span>
           <kbd>Ctrl K</kbd>
         </button>
         <div class="topbar-actions">
           <span class="chip">{{ today }}</span>
           <LanguageMenu />
-          <RouterLink class="icon-btn" to="/about">数据说明</RouterLink>
+          <RouterLink class="icon-btn" to="/about">{{ t('shell.about') }}</RouterLink>
           <button
             class="icon-btn theme-toggle"
             type="button"
-            :aria-label="theme === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
-            :title="theme === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
+            :aria-label="theme === 'dark' ? t('shell.themeToLight') : t('shell.themeToDark')"
+            :title="theme === 'dark' ? t('shell.themeToLight') : t('shell.themeToDark')"
             @click="toggleTheme"
           >
             <svg v-if="theme === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -152,22 +152,22 @@ onMounted(() => {
         <div class="site-foot-inner">
           <div>
             <h4>TECH RADAR</h4>
-            <p>面向程序员、测试工程师与 AI 开发者的全球技术情报中文站。所有指标标注来源、统计窗口与采集时间。</p>
+            <p>{{ t('shell.footIntro') }}</p>
           </div>
           <div>
-            <h4>浏览</h4>
+            <h4>{{ t('shell.footBrowse') }}</h4>
             <ul>
-              <li><RouterLink to="/daily">每日情报</RouterLink></li>
-              <li><RouterLink to="/rankings">排行榜</RouterLink></li>
-              <li><RouterLink to="/projects">GitHub 项目</RouterLink></li>
+              <li><RouterLink to="/daily">{{ t('nav.daily') }}</RouterLink></li>
+              <li><RouterLink to="/rankings">{{ t('nav.rankings') }}</RouterLink></li>
+              <li><RouterLink to="/projects">{{ t('nav.projects') }}</RouterLink></li>
               <li><RouterLink to="/agents">AI Agent</RouterLink></li>
-              <li><RouterLink to="/models">大模型</RouterLink></li>
-              <li><RouterLink to="/topics">主题榜</RouterLink></li>
-              <li><RouterLink to="/compare">项目对比</RouterLink></li>
+              <li><RouterLink to="/models">{{ t('nav.models') }}</RouterLink></li>
+              <li><RouterLink to="/topics">{{ t('nav.topics') }}</RouterLink></li>
+              <li><RouterLink to="/compare">{{ t('nav.compare') }}</RouterLink></li>
             </ul>
           </div>
           <div>
-            <h4>数据来源</h4>
+            <h4>{{ t('shell.footSources') }}</h4>
             <ul>
               <li><a href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub</a></li>
               <li><a href="https://huggingface.co" target="_blank" rel="noopener noreferrer">Hugging Face</a></li>
@@ -177,18 +177,16 @@ onMounted(() => {
             </ul>
           </div>
           <div>
-            <h4>说明</h4>
+            <h4>{{ t('shell.footNotes') }}</h4>
             <ul>
-              <li><RouterLink to="/methodology">算法与口径</RouterLink></li>
-              <li><RouterLink to="/search">全站搜索</RouterLink></li>
-              <li><RouterLink to="/about#sources">采集与合规</RouterLink></li>
-              <li><RouterLink to="/about#contact">纠错与下线</RouterLink></li>
+              <li><RouterLink to="/methodology">{{ t('shell.footMethod') }}</RouterLink></li>
+              <li><RouterLink to="/search">{{ t('shell.footSearch') }}</RouterLink></li>
+              <li><RouterLink to="/about#sources">{{ t('shell.footCompliance') }}</RouterLink></li>
+              <li><RouterLink to="/about#contact">{{ t('shell.footContact') }}</RouterLink></li>
             </ul>
           </div>
         </div>
-        <p class="foot-note">
-          本站不宣称自行实测模型或 Agent；Star 数不代表项目质量。首页地球影像：NASA Earth Observatory（公有领域），经 Wikimedia Commons 获取。
-        </p>
+        <p class="foot-note">{{ t('shell.footNote') }}</p>
       </footer>
     </div>
 

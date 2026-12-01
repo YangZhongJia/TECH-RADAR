@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRefreshOnVisible } from '@/composables/useRefreshOnVisible'
 import { RouterLink, useRouter } from 'vue-router'
 import type { EChartsCoreOption } from 'echarts/core'
 import { api, ApiError } from '@/api/client'
 import type { OverviewData, RankingData } from '@/types/api'
 import { topicLabel } from '@/utils/topics'
+import { t } from '@/utils/i18n'
+import { metricLabel, metricWindow, rankingName, reportHeading } from '@/utils/labels'
 import BaseChart from '@/components/BaseChart.vue'
 import DataState from '@/components/DataState.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
@@ -35,14 +38,7 @@ const hotTopics = computed(() =>
 const rankTabs = computed(() =>
   (data.value?.rankings ?? []).map((r) => ({
     key: r.key,
-    label:
-      r.key === 'github_24h'
-        ? '24h 热度'
-        : r.key === 'github_stars'
-          ? 'Star 总榜'
-          : r.entity_type === 'agent'
-            ? 'AI Agent'
-            : '大模型',
+    label: rankingName(r.key, r.name),
   })),
 )
 
@@ -122,7 +118,7 @@ async function load() {
     data.value = res.data
     if (res.data.rankings[0]) rankingTab.value = res.data.rankings[0].key
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : '加载首页失败'
+    error.value = err instanceof ApiError ? err.message : t('home.loadFail')
   } finally {
     loading.value = false
   }
@@ -138,6 +134,8 @@ onMounted(() => {
   loadTrend()
   loadTopics()
 })
+
+useRefreshOnVisible(load)
 const timelineTop = computed(() => data.value?.timeline.slice(0, 4) ?? [])
 
 const compareList = ref<string[]>([])
@@ -165,46 +163,46 @@ function addToCompare(slug: string) {
           <div class="hero-copy">
             <span class="hero-date">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" stroke-linecap="round" /></svg>
-              <strong>{{ reportDate ? formatDate(reportDate) : '等待首份日报' }}</strong>
-              <span v-if="data.report_title">· {{ data.report_title }}</span>
+              <strong>{{ reportDate ? formatDate(reportDate) : t('home.awaitReport') }}</strong>
+              <span v-if="data.report_title">· {{ reportHeading(reportDate, data.report_title) }}</span>
             </span>
             <h1 class="hero-wordmark">TECH <span class="accent">RADAR</span></h1>
-            <p class="hero-line">看见技术趋势，发现下一个机会</p>
-            <p class="hero-sub">全球开源项目 · AI Agent · 大模型 · 开发工具 · 软件测试</p>
+            <p class="hero-line">{{ t('home.heroLine') }}</p>
+            <p class="hero-sub">{{ t('home.heroSub') }}</p>
             <div class="hero-actions">
               <RouterLink class="btn btn-primary" to="/daily">
-                查看今日情报
+                {{ t('home.ctaDaily') }}
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h13M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" /></svg>
               </RouterLink>
-              <RouterLink class="btn btn-ghost" to="/rankings">浏览排行榜</RouterLink>
+              <RouterLink class="btn btn-ghost" to="/rankings">{{ t('home.ctaRankings') }}</RouterLink>
             </div>
           </div>
-          <aside class="hero-side" aria-label="今日采集概况">
+          <aside class="hero-side" :aria-label="t('home.heroSideAria')">
             <div class="hero-side-head">
-              <span>今日采集概况</span>
+              <span>{{ t('home.heroSideTitle') }}</span>
               <span>{{ relativeTime(data.updated_at) }}</span>
             </div>
             <div class="hero-side-row">
-              <span>已发布情报</span>
+              <span>{{ t('home.published') }}</span>
               <strong>{{ formatCompact(data.freshness.published_intelligence) }}</strong>
             </div>
             <div class="hero-side-row">
-              <span>统计窗口</span>
+              <span>{{ t('home.window') }}</span>
               <strong style="font-size: 12px; font-family: var(--font-sans)">Asia/Shanghai</strong>
             </div>
             <div class="hero-side-row" style="border-top: 1px solid var(--border); padding-top: 8px">
-              <span>数据源状态</span>
+              <span>{{ t('home.sourceStatus') }}</span>
               <strong style="font-size: 12.5px">{{ data.freshness.sources_healthy }}/{{ data.freshness.sources_total }}</strong>
             </div>
             <div class="hero-side-row">
-              <span>最近成功采集</span>
+              <span>{{ t('home.lastCollected') }}</span>
               <strong style="font-size: 11.5px; font-family: var(--font-sans); color: var(--muted)">{{ relativeTime(data.freshness.last_collected_at) }}</strong>
             </div>
           </aside>
         </div>
       </section>
 
-      <section class="metric-strip" aria-label="核心指标">
+      <section class="metric-strip" :aria-label="t('home.metricsAria')">
         <article v-for="(metric, index) in data.metrics" :key="metric.label" class="metric">
           <span class="metric-icon" :class="`metric-icon--${index}`" aria-hidden="true">
             <svg v-if="index === 0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11Z" /><path d="M8 10h8M8 14h5" stroke-linecap="round" /></svg>
@@ -215,8 +213,8 @@ function addToCompare(slug: string) {
           </span>
           <div style="min-width: 0">
             <div class="metric-value">{{ formatCompact(metric.value) }}</div>
-            <div class="metric-label">{{ metric.label }}</div>
-            <div class="metric-window">{{ metric.window }}</div>
+            <div class="metric-label">{{ metricLabel(metric.label) }}</div>
+            <div class="metric-window">{{ metricWindow(metric.window) }}</div>
           </div>
         </article>
       </section>
@@ -227,9 +225,9 @@ function addToCompare(slug: string) {
             <div class="panel-head">
               <h2 class="panel-title">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1.9 3 2.7 5.2 2.7 7.3 0 1.3-.5 2.4-1.2 3.2.9-.2 1.7-.7 2.3-1.4.9 1.4 1.4 2.9 1.4 4.4A6.2 6.2 0 0 1 12 22a6.2 6.2 0 0 1-5.2-6.5c0-2.3 1-4.3 2.6-6.3.3 1.1.8 1.9 1.5 2.4.3-3.3 1-6.4 1.1-9.6Z" /></svg>
-                今日热门推荐
+                {{ t('home.trendingTitle') }}
               </h2>
-              <RouterLink class="panel-more" to="/daily">查看全部情报 →</RouterLink>
+              <RouterLink class="panel-more" to="/daily">{{ t('home.moreDaily') }}</RouterLink>
             </div>
             <div>
               <RouterLink
@@ -246,10 +244,10 @@ function addToCompare(slug: string) {
                 </span>
                 <span style="display: grid; gap: 4px; justify-items: end">
                   <span class="chip accent">{{ topicLabel(item.site_topics) }}</span>
-                  <span style="font-size: 11px; color: var(--muted-dim)">{{ item.primary_language || '语言未标注' }}</span>
+                  <span style="font-size: 11px; color: var(--muted-dim)">{{ item.primary_language || t('card.langUnlabeled') }}</span>
                 </span>
               </RouterLink>
-              <p v-if="!data.highlights.length" class="state">今日暂无已审核发布的情报。</p>
+              <p v-if="!data.highlights.length" class="state">{{ t('home.emptyHighlights') }}</p>
             </div>
           </div>
         </div>
@@ -259,12 +257,12 @@ function addToCompare(slug: string) {
             <div class="panel-head">
               <h2 class="panel-title">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z" /><path d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 13v4M9 20h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-                技术排行榜
+                {{ t('home.rankingsTitle') }}
               </h2>
-              <RouterLink class="panel-more" to="/rankings">全部榜单 →</RouterLink>
+              <RouterLink class="panel-more" to="/rankings">{{ t('home.allRankings') }}</RouterLink>
             </div>
             <div class="panel-body" style="padding-bottom: 6px">
-              <div class="tabs" role="tablist" aria-label="榜单切换">
+              <div class="tabs" role="tablist" :aria-label="t('home.rankTabsAria')">
                 <button
                   v-for="tab in rankTabs"
                   :key="tab.key"
@@ -297,7 +295,7 @@ function addToCompare(slug: string) {
                 </span>
               </RouterLink>
               <p class="chart-note">
-                {{ activeRanking.name }} · 算法 {{ activeRanking.methodology_version }} · 更新
+                {{ rankingName(activeRanking.key, activeRanking.name) }} {{ t('home.rankMeta').replace('{version}', activeRanking.methodology_version) }}
                 {{ formatDate(activeRanking.calculated_at, true) }}
               </p>
             </div>
@@ -311,7 +309,7 @@ function addToCompare(slug: string) {
             <div class="panel-head">
               <h2 class="panel-title">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18V9M9.5 18V5M15 18v-6M20.5 18v-9" stroke-linecap="round" /></svg>
-                技术趋势
+                {{ t('home.trendTitle') }}
               </h2>
               <div class="tabs" style="margin-left: auto">
                 <button v-for="r in (['24h', '7d', '30d'] as const)" :key="r" class="tab" :class="{ active: trendRange === r }" @click="setRange(r)">
@@ -320,18 +318,18 @@ function addToCompare(slug: string) {
               </div>
             </div>
             <div class="panel-grow">
-              <BaseChart :option="chartOption" height="100%" label="按采集时间统计的已发布情报数量折线图" />
+              <BaseChart :option="chartOption" height="100%" :label="t('home.chartLabel')" />
             </div>
-            <p class="chart-note">{{ trend?.note ?? '趋势数据不可用' }}</p>
+            <p class="chart-note">{{ trend ? t('note.trend') : t('home.chartUnavailable') }}</p>
           </div>
         </div>
         <div class="col-4">
           <div class="panel panel-fill">
             <div class="panel-head">
-              <h2 class="panel-title">新星项目</h2>
-              <RouterLink class="panel-more" to="/projects?sort=new">更多 →</RouterLink>
+              <h2 class="panel-title">{{ t('home.newProjects') }}</h2>
+              <RouterLink class="panel-more" to="/projects?sort=new">{{ t('home.moreProjects') }}</RouterLink>
             </div>
-            <div class="panel-body" style="display: grid; gap: 10px">
+            <div class="panel-body list-fill" style="display: grid; gap: 10px; align-content: start">
               <RouterLink
                 v-for="project in data.new_projects"
                 :key="project.slug"
@@ -345,15 +343,15 @@ function addToCompare(slug: string) {
                 </span>
                 <span class="rank-metric" style="font-size: 12px">★ {{ formatCompact(project.stars) }}</span>
               </RouterLink>
-              <p v-if="!data.new_projects.length" class="state" style="padding: 20px">暂无新星项目</p>
+              <p v-if="!data.new_projects.length" class="state" style="padding: 20px">{{ t('home.emptyNew') }}</p>
             </div>
           </div>
         </div>
         <div class="col-4">
           <div class="panel panel-fill">
             <div class="panel-head">
-              <h2 class="panel-title">技术动态</h2>
-              <RouterLink class="panel-more" to="/daily">日报 →</RouterLink>
+              <h2 class="panel-title">{{ t('home.timeline') }}</h2>
+              <RouterLink class="panel-more" to="/daily">{{ t('home.moreTimeline') }}</RouterLink>
             </div>
             <ol style="list-style: none; margin: 0; padding: 14px 16px; display: grid; gap: 14px">
               <li v-for="item in timelineTop" :key="item.slug" style="display: flex; gap: 10px">
@@ -363,7 +361,7 @@ function addToCompare(slug: string) {
                   <span style="font-size: 11px; color: var(--muted-dim)">{{ relativeTime(item.published_at) }} · {{ categoryName(item.category) }}</span>
                 </span>
               </li>
-              <li v-if="!data.timeline.length" class="state" style="padding: 16px">暂无动态</li>
+              <li v-if="!data.timeline.length" class="state" style="padding: 16px">{{ t('home.emptyTimeline') }}</li>
             </ol>
           </div>
         </div>
@@ -373,8 +371,8 @@ function addToCompare(slug: string) {
         <div class="col-6">
           <div class="panel">
             <div class="panel-head">
-              <h2 class="panel-title">AI Agent 关注榜</h2>
-              <RouterLink class="panel-more" to="/agents">全部 Agent →</RouterLink>
+              <h2 class="panel-title">{{ t('home.agentBoard') }}</h2>
+              <RouterLink class="panel-more" to="/agents">{{ t('home.moreAgents') }}</RouterLink>
             </div>
             <div class="panel-body" style="display: grid; gap: 10px">
               <RouterLink v-for="agent in data.agent_moves" :key="agent.slug" :to="`/agents/${agent.slug}`" style="display: flex; align-items: center; gap: 10px">
@@ -385,15 +383,15 @@ function addToCompare(slug: string) {
                 </span>
                 <span class="rank-metric" style="font-size: 12px">★ {{ formatCompact(agent.stars) }}</span>
               </RouterLink>
-              <p v-if="!data.agent_moves.length" class="state" style="padding: 20px">暂无 Agent 数据</p>
+              <p v-if="!data.agent_moves.length" class="state" style="padding: 20px">{{ t('home.emptyAgent') }}</p>
             </div>
           </div>
         </div>
         <div class="col-6">
           <div class="panel">
             <div class="panel-head">
-              <h2 class="panel-title">模型观察</h2>
-              <RouterLink class="panel-more" to="/models">全部模型 →</RouterLink>
+              <h2 class="panel-title">{{ t('home.modelBoard') }}</h2>
+              <RouterLink class="panel-more" to="/models">{{ t('home.moreModels') }}</RouterLink>
             </div>
             <div class="panel-body" style="display: grid; gap: 10px">
               <RouterLink v-for="model in data.model_moves" :key="model.slug" :to="`/models/${model.slug}`" style="display: flex; align-items: center; gap: 10px">
@@ -404,7 +402,7 @@ function addToCompare(slug: string) {
                 </span>
                 <span class="rank-metric" style="font-size: 12px">{{ formatCompact(model.likes) }} ♥</span>
               </RouterLink>
-              <p v-if="!data.model_moves.length" class="state" style="padding: 20px">暂无模型数据</p>
+              <p v-if="!data.model_moves.length" class="state" style="padding: 20px">{{ t('home.emptyModel') }}</p>
             </div>
           </div>
         </div>
@@ -413,12 +411,12 @@ function addToCompare(slug: string) {
       <section style="margin-top: var(--gap)">
         <div class="panel">
           <div class="panel-head">
-            <h2 class="panel-title">主题榜</h2>
-            <RouterLink class="panel-more" to="/topics">全部主题 →</RouterLink>
+            <h2 class="panel-title">{{ t('home.topicBoard') }}</h2>
+            <RouterLink class="panel-more" to="/topics">{{ t('home.moreTopics') }}</RouterLink>
           </div>
           <div class="panel-body">
             <TopicGrid :topics="hotTopics" dense />
-            <p v-if="!hotTopics.length" class="state">暂无主题数据</p>
+            <p v-if="!hotTopics.length" class="state">{{ t('home.emptyTopics') }}</p>
           </div>
         </div>
       </section>
@@ -426,8 +424,8 @@ function addToCompare(slug: string) {
       <section style="margin-top: var(--gap)">
         <div class="panel">
           <div class="panel-head">
-            <h2 class="panel-title">热门项目</h2>
-            <RouterLink class="panel-more" to="/projects">查看全部 →</RouterLink>
+            <h2 class="panel-title">{{ t('home.hotProjects') }}</h2>
+            <RouterLink class="panel-more" to="/projects">{{ t('home.viewAll') }}</RouterLink>
           </div>
           <div class="panel-body">
             <div class="card-grid">

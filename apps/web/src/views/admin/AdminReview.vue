@@ -4,14 +4,15 @@ import { adminApi, api, ApiError } from '@/api/client'
 import type { Category, ReviewDetailData, ReviewQueueItem } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import { categoryName, formatDate, formatNumber, relativeTime } from '@/utils/format'
+import { t } from '@/utils/i18n'
 
 type ActionKind = 'save' | 'approve' | 'reject' | 'archive'
 
 const statusTabs = [
-  { value: '', label: '待审核' },
-  { value: 'published', label: '已发布' },
-  { value: 'rejected', label: '已驳回' },
-  { value: 'archived', label: '已归档' },
+  { value: '', labelKey: 'review.statusPending' },
+  { value: 'published', labelKey: 'review.statusPublished' },
+  { value: 'rejected', labelKey: 'review.statusRejected' },
+  { value: 'archived', labelKey: 'review.statusArchived' },
 ] as const
 
 type StatusFilter = (typeof statusTabs)[number]['value']
@@ -48,29 +49,29 @@ const actionNotice = ref<string | null>(null)
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
 const statusLabels: Record<string, string> = {
-  in_review: '待审核',
-  draft: '待审核',
-  enriched: '待审核',
-  discovered: '待审核',
-  published: '已发布',
-  rejected: '已驳回',
-  archived: '已归档',
+  in_review: 'review.statusPending',
+  draft: 'review.statusPending',
+  enriched: 'review.statusPending',
+  discovered: 'review.statusPending',
+  published: 'review.statusPublished',
+  rejected: 'review.statusRejected',
+  archived: 'review.statusArchived',
 }
 
 const itemTypeLabels: Record<string, string> = {
-  project: '项目更新',
-  discussion: '社区讨论',
-  paper: '研究论文',
-  article: '技术文章',
-  news: '资讯',
-  release: '版本发布',
+  project: 'review.typeProject',
+  discussion: 'review.typeDiscussion',
+  paper: 'review.typePaper',
+  article: 'review.typeArticle',
+  news: 'review.typeNews',
+  release: 'review.typeRelease',
 }
 
 const actionLabels: Record<string, string> = {
-  edit: '编辑',
-  approve: '通过',
-  reject: '驳回',
-  archive: '归档',
+  edit: 'review.actionEdit',
+  approve: 'review.actionApprove',
+  reject: 'review.actionReject',
+  archive: 'review.actionArchive',
 }
 
 const snapshot = computed(() => detail.value?.entity_snapshot ?? {})
@@ -81,7 +82,8 @@ const repositoryUrl = computed(() => {
 })
 
 function statusLabel(status: string): string {
-  return statusLabels[status] ?? status
+  const key = statusLabels[status]
+  return key ? t(key) : status
 }
 
 function statusChip(status: string): string {
@@ -92,11 +94,13 @@ function statusChip(status: string): string {
 }
 
 function itemTypeLabel(type: string): string {
-  return itemTypeLabels[type] ?? type
+  const key = itemTypeLabels[type]
+  return key ? t(key) : type
 }
 
 function actionLabel(action: string): string {
-  return actionLabels[action] ?? action
+  const key = actionLabels[action]
+  return key ? t(key) : action
 }
 
 function snapshotString(key: string): string {
@@ -145,7 +149,7 @@ async function selectItem(id: string, resetFeedback = true) {
     fillForm(res.data)
   } catch (err) {
     detail.value = null
-    detailError.value = err instanceof ApiError ? err.message : '加载审核详情失败'
+    detailError.value = err instanceof ApiError ? err.message : t('review.loadDetailFailed')
   } finally {
     detailLoading.value = false
   }
@@ -181,7 +185,7 @@ async function loadQueue(preferredId: string | null) {
       clearForm()
     }
   } catch (err) {
-    queueError.value = err instanceof ApiError ? err.message : '加载审核队列失败'
+    queueError.value = err instanceof ApiError ? err.message : t('review.loadQueueFailed')
   } finally {
     queueLoading.value = false
   }
@@ -217,24 +221,24 @@ async function runAction(kind: ActionKind) {
   const item = detail.value
   if (kind === 'save') {
     if (!title.value.trim()) {
-      actionError.value = '标题不能为空'
+      actionError.value = t('review.titleRequired')
       return
     }
-    if (!window.confirm(`确认保存《${item.title}》的修改？`)) return
+    if (!window.confirm(`${t('review.confirmSavePre')}${item.title}${t('review.confirmSavePost')}`)) return
   }
   if (kind === 'approve') {
-    if (!window.confirm(`确认通过并发布《${item.title}》？发布后前台将立即可见。`)) return
+    if (!window.confirm(`${t('review.confirmApprovePre')}${item.title}${t('review.confirmApprovePost')}`)) return
   }
   if (kind === 'reject') {
     const reason = rejectReason.value.trim()
     if (!reason) {
-      actionError.value = '驳回需要填写原因'
+      actionError.value = t('review.rejectReasonRequired')
       return
     }
-    if (!window.confirm(`确认驳回《${item.title}》？\n原因：${reason}`)) return
+    if (!window.confirm(`${t('review.confirmRejectPre')}${item.title}${t('review.confirmRejectPost')}${reason}`)) return
   }
   if (kind === 'archive') {
-    if (!window.confirm(`确认将《${item.title}》撤回归档？该内容将从审核队列移除。`)) return
+    if (!window.confirm(`${t('review.confirmArchivePre')}${item.title}${t('review.confirmArchivePost')}`)) return
   }
 
   acting.value = kind
@@ -251,23 +255,23 @@ async function runAction(kind: ActionKind) {
           .map((tag) => tag.trim())
           .filter(Boolean),
       })
-      actionNotice.value = '修改已保存，状态保持待审核。'
+      actionNotice.value = t('review.saved')
     } else if (kind === 'approve') {
       res = await adminApi.approve(item.id)
-      actionNotice.value = '已通过并发布，前台将展示该情报。'
+      actionNotice.value = t('review.approved')
     } else if (kind === 'reject') {
       res = await adminApi.reject(item.id, rejectReason.value.trim())
-      actionNotice.value = '已驳回，原因已写入审核日志。'
+      actionNotice.value = t('review.rejected')
     } else {
       res = await adminApi.archive(item.id)
-      actionNotice.value = '已归档，内容已从待审核队列移除。'
+      actionNotice.value = t('review.archived')
     }
     detail.value = res.data
     fillForm(res.data)
     rejectReason.value = ''
     await afterMutation(item.id)
   } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : '操作失败，请稍后重试'
+    actionError.value = err instanceof ApiError ? err.message : t('review.actionFailed')
   } finally {
     acting.value = null
   }
@@ -288,22 +292,22 @@ onMounted(async () => {
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">审核队列</h1>
-        <p class="page-sub">编辑 AI 生成内容、核对来源证据，通过后才会出现在前台。</p>
+        <h1 class="page-title">{{ t('review.title') }}</h1>
+        <p class="page-sub">{{ t('review.subtitle') }}</p>
       </div>
-      <span class="chip">共 {{ formatNumber(total) }} 条</span>
+      <span class="chip">{{ t('review.totalPrefix') }} {{ formatNumber(total) }} {{ t('common.items') }}</span>
     </header>
 
     <div class="grid grid-12">
       <div class="col-4">
         <div class="panel">
           <div class="panel-head">
-            <h2 class="panel-title">队列</h2>
-            <span class="panel-more">第 {{ page }} / {{ totalPages }} 页</span>
+            <h2 class="panel-title">{{ t('review.queue') }}</h2>
+            <span class="panel-more">{{ t('common.page') }} {{ page }} / {{ totalPages }}{{ t('common.pageSuffix') }}</span>
           </div>
 
           <div class="panel-body" style="padding-bottom: 10px">
-            <div class="tabs" role="tablist" aria-label="审核状态筛选">
+            <div class="tabs" role="tablist" :aria-label="t('review.statusLabel')">
               <button
                 v-for="tab in statusTabs"
                 :key="tab.value"
@@ -314,17 +318,17 @@ onMounted(async () => {
                 :aria-selected="statusFilter === tab.value"
                 @click="statusFilter = tab.value; applyFilters()"
               >
-                {{ tab.label }}
+                {{ t(tab.labelKey) }}
               </button>
             </div>
             <select
               class="select"
               :value="categoryFilter"
-              aria-label="分类筛选"
+              :aria-label="t('projects.categoryFilter')"
               style="width: 100%; margin-top: 10px"
               @change="categoryFilter = ($event.target as HTMLSelectElement).value; applyFilters()"
             >
-              <option value="">全部分类</option>
+              <option value="">{{ t('common.allCategories') }}</option>
               <option v-for="category in categories" :key="category.key" :value="category.key">
                 {{ category.name_zh }}
               </option>
@@ -338,8 +342,8 @@ onMounted(async () => {
           <DataState
             v-else-if="!queue.length"
             state="empty"
-            title="当前筛选下没有内容"
-            message="切换状态或分类，等待采集任务产出新的待审核条目。"
+            :title="t('review.emptyTitle')"
+            :message="t('review.emptyMessage')"
           />
           <div v-else class="queue-list">
             <button
@@ -361,9 +365,9 @@ onMounted(async () => {
           </div>
 
           <div v-if="!queueLoading && !queueError && total > pageSize" class="toolbar" style="border-bottom: 0; border-top: 1px solid var(--border)">
-            <button class="btn btn-ghost btn-sm" type="button" :disabled="page <= 1 || queueLoading" @click="changePage(page - 1)">上一页</button>
-            <span style="color: var(--muted); font-size: 12px">第 {{ page }} / {{ totalPages }} 页</span>
-            <button class="btn btn-ghost btn-sm" type="button" :disabled="page >= totalPages || queueLoading" @click="changePage(page + 1)">下一页</button>
+            <button class="btn btn-ghost btn-sm" type="button" :disabled="page <= 1 || queueLoading" @click="changePage(page - 1)">{{ t('common.prev') }}</button>
+            <span style="color: var(--muted); font-size: 12px">{{ t('common.page') }} {{ page }} / {{ totalPages }}{{ t('common.pageSuffix') }}</span>
+            <button class="btn btn-ghost btn-sm" type="button" :disabled="page >= totalPages || queueLoading" @click="changePage(page + 1)">{{ t('common.next') }}</button>
           </div>
         </div>
       </div>
@@ -374,12 +378,12 @@ onMounted(async () => {
         <DataState
           v-else-if="!detail"
           state="empty"
-          title="选择一条待审核内容"
-          message="左侧列表中的条目会在这里显示可编辑字段、实体快照和 AI 证据。"
+          :title="t('review.selectTitle')"
+          :message="t('review.selectMessage')"
         />
         <div v-else class="panel">
           <div class="panel-head">
-            <h2 class="panel-title">审核详情</h2>
+            <h2 class="panel-title">{{ t('review.detailTitle') }}</h2>
             <span class="chip" :class="statusChip(detail.status)">{{ statusLabel(detail.status) }}</span>
             <span class="panel-more">{{ itemTypeLabel(detail.item_type) }} · {{ categoryName(detail.category) }}</span>
           </div>
@@ -388,28 +392,28 @@ onMounted(async () => {
             <div class="review-split">
               <section>
                 <div class="field">
-                  <label for="review-title">标题</label>
+                  <label for="review-title">{{ t('review.titleLabel') }}</label>
                   <input id="review-title" v-model="title" class="input" type="text" :disabled="acting !== null" />
                 </div>
                 <div class="field">
-                  <label for="review-summary">摘要</label>
+                  <label for="review-summary">{{ t('review.summaryLabel') }}</label>
                   <textarea id="review-summary" v-model="summary" class="input" rows="3" :disabled="acting !== null"></textarea>
                 </div>
                 <div class="field">
-                  <label for="review-why">为什么重要</label>
+                  <label for="review-why">{{ t('review.whyLabel') }}</label>
                   <textarea id="review-why" v-model="whyItMatters" class="input" rows="3" :disabled="acting !== null"></textarea>
                 </div>
                 <div class="field">
-                  <label for="review-body">正文（Markdown）</label>
+                  <label for="review-body">{{ t('review.bodyLabel') }}</label>
                   <textarea id="review-body" v-model="bodyMd" class="input body-input" rows="12" :disabled="acting !== null"></textarea>
                 </div>
                 <div class="field">
-                  <label for="review-tags">标签（英文逗号分隔）</label>
+                  <label for="review-tags">{{ t('review.tagsLabel') }}</label>
                   <input id="review-tags" v-model="tagsText" class="input" type="text" placeholder="llm, agent, testing" :disabled="acting !== null" />
                 </div>
 
                 <section class="snapshot">
-                  <h3>实体快照</h3>
+                  <h3>{{ t('review.snapshot') }}</h3>
                   <dl v-if="hasSnapshot" class="kv">
                     <dt>full_name</dt>
                     <dd>{{ snapshotString('full_name') }}</dd>
@@ -429,35 +433,35 @@ onMounted(async () => {
                     <dt>description</dt>
                     <dd>{{ snapshotString('description') }}</dd>
                   </dl>
-                  <p v-else class="snapshot-empty">该条目没有关联的实体快照。</p>
+                  <p v-else class="snapshot-empty">{{ t('review.noSnapshot') }}</p>
                 </section>
 
                 <section v-if="detail.source_refs.length" class="sources">
-                  <h3>来源引用</h3>
+                  <h3>{{ t('review.sources') }}</h3>
                   <div v-for="ref in detail.source_refs" :key="`${ref.name}-${ref.url}`" class="evidence">
                     <a :href="ref.url" target="_blank" rel="noopener noreferrer">{{ ref.name }}</a>
-                    <span> · {{ ref.observed_at ? relativeTime(ref.observed_at) : '未标注观测时间' }}</span>
+                    <span> · {{ ref.observed_at ? relativeTime(ref.observed_at) : t('review.observedMissing') }}</span>
                   </div>
                 </section>
 
                 <div class="action-bar">
                   <button class="btn btn-ghost btn-sm" type="button" :disabled="acting !== null" @click="runAction('save')">
-                    {{ acting === 'save' ? '保存中…' : '保存修改' }}
+                    {{ acting === 'save' ? t('review.saving') : t('review.save') }}
                   </button>
                   <button class="btn btn-primary btn-sm" type="button" :disabled="acting !== null" @click="runAction('approve')">
-                    {{ acting === 'approve' ? '发布中…' : '通过发布' }}
+                    {{ acting === 'approve' ? t('review.approving') : t('review.approve') }}
                   </button>
                   <button class="btn btn-sm btn-danger" type="button" :disabled="acting !== null" @click="runAction('reject')">
-                    {{ acting === 'reject' ? '驳回中…' : '驳回' }}
+                    {{ acting === 'reject' ? t('review.rejecting') : t('review.reject') }}
                   </button>
                   <button class="btn btn-ghost btn-sm" type="button" :disabled="acting !== null" @click="runAction('archive')">
-                    {{ acting === 'archive' ? '归档中…' : '撤回归档' }}
+                    {{ acting === 'archive' ? t('review.archiving') : t('review.archive') }}
                   </button>
                   <input
                     v-model="rejectReason"
                     class="input"
                     type="text"
-                    placeholder="驳回原因（必填）"
+                    :placeholder="t('review.rejectReasonPlaceholder')"
                     style="flex: 1; min-width: 180px"
                     :disabled="acting !== null"
                   />
@@ -467,12 +471,12 @@ onMounted(async () => {
               </section>
 
               <aside class="ai-evidence">
-                <h3>AI 证据</h3>
+                <h3>{{ t('review.aiEvidence') }}</h3>
                 <dl class="kv">
                   <dt>confidence</dt>
                   <dd>{{ confidenceText(detail.confidence) }}</dd>
                   <dt>ai_generated</dt>
-                  <dd>{{ detail.ai_generated ? '是' : '否' }}</dd>
+                  <dd>{{ detail.ai_generated ? t('review.yes') : t('review.no') }}</dd>
                   <dt>item_type</dt>
                   <dd>{{ itemTypeLabel(detail.item_type) }}</dd>
                   <dt>status</dt>
@@ -483,8 +487,8 @@ onMounted(async () => {
                   <dd>{{ formatDate(detail.created_at, true) }}</dd>
                 </dl>
 
-                <h4 class="audit-heading">审核日志</h4>
-                <DataState v-if="!detail.audit_log.length" state="empty" title="暂无审核记录" message="该条目还没有人工操作记录。" />
+                <h4 class="audit-heading">{{ t('review.auditLog') }}</h4>
+                <DataState v-if="!detail.audit_log.length" state="empty" :title="t('review.auditEmptyTitle')" :message="t('review.auditEmptyMessage')" />
                 <ul v-else class="audit-list">
                   <li v-for="(entry, index) in detail.audit_log" :key="`${entry.created_at}-${index}`" class="audit-item">
                     <span class="audit-action">{{ actionLabel(entry.action) }}</span>

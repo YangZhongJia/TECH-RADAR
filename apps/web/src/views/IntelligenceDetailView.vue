@@ -6,6 +6,7 @@ import type { IntelligenceDetailData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import InlineMarkdown from '@/components/InlineMarkdown.vue'
 import { categoryName, formatDate, relativeTime } from '@/utils/format'
+import { t } from '@/utils/i18n'
 
 interface Block {
   kind: 'h2' | 'p' | 'ul'
@@ -22,13 +23,17 @@ const item = ref<IntelligenceDetailData | null>(null)
 const slug = computed(() => String(route.params.slug ?? ''))
 
 const itemTypeLabels: Record<string, string> = {
-  project: '项目',
-  discussion: '讨论',
-  paper: '论文',
-  model: '模型',
-  agent: 'Agent',
-  tool: '工具',
-  release: '发布',
+  project: 'intelType.project',
+  discussion: 'intelType.discussion',
+  paper: 'intelType.paper',
+  model: 'intelType.model',
+  agent: 'intelType.agent',
+  tool: 'intelType.tool',
+  release: 'intelType.release',
+}
+
+function itemTypeLabel(type: string): string {
+  return itemTypeLabels[type] ? t(itemTypeLabels[type]) : type
 }
 
 const blocks = computed<Block[]>(() => {
@@ -83,7 +88,7 @@ async function load() {
     if (err instanceof ApiError && err.status === 404) {
       notFound.value = true
     } else {
-      error.value = err instanceof ApiError ? err.message : '加载情报详情失败'
+      error.value = err instanceof ApiError ? err.message : t('intel.loadFailed')
     }
   } finally {
     loading.value = false
@@ -100,8 +105,8 @@ watch(() => route.params.slug, load, { immediate: true })
     <DataState
       v-else-if="notFound || !item"
       state="empty"
-      title="未找到该情报"
-      :message="`slug 为「${slug}」的情报不存在，或尚未通过审核发布。`"
+      :title="t('intel.notFoundTitle')"
+      :message="t('intel.notFoundPrefix') + slug + t('intel.notFoundSuffix')"
     />
 
     <template v-else>
@@ -110,17 +115,17 @@ watch(() => route.params.slug, load, { immediate: true })
           <h1 class="detail-title">{{ item.title }}</h1>
           <div class="detail-meta">
             <span class="chip accent">{{ categoryName(item.category) }}</span>
-            <span class="chip">{{ itemTypeLabels[item.item_type] ?? item.item_type }}</span>
-            <span v-if="item.ai_generated" class="chip warning">AI 整理</span>
-            <span v-if="confidenceText" class="chip">置信度 {{ confidenceText }}</span>
+            <span class="chip">{{ itemTypeLabel(item.item_type) }}</span>
+            <span v-if="item.ai_generated" class="chip warning">{{ t('daily.aiGenerated') }}</span>
+            <span v-if="confidenceText" class="chip">{{ t('intel.confidence') }} {{ confidenceText }}</span>
             <RouterLink v-if="item.entity_slug" class="chip accent" :to="`/projects/${item.entity_slug}`">
-              查看关联项目
+              {{ t('intel.viewLinkedProject') }}
             </RouterLink>
           </div>
 
           <div class="panel" style="margin-top: var(--gap)">
             <div class="panel-head">
-              <h2 class="panel-title">摘要</h2>
+              <h2 class="panel-title">{{ t('intel.summary') }}</h2>
               <span class="panel-more">{{ relativeTime(item.source_published_at || item.collected_at) }}</span>
             </div>
             <div class="panel-body">
@@ -130,15 +135,15 @@ watch(() => route.params.slug, load, { immediate: true })
 
           <div class="panel" style="margin-top: var(--gap)">
             <div class="panel-head">
-              <h2 class="panel-title">正文</h2>
-              <span v-if="item.ai_generated" class="panel-more">AI 草稿，经人工审核后发布</span>
+              <h2 class="panel-title">{{ t('intel.body') }}</h2>
+              <span v-if="item.ai_generated" class="panel-more">{{ t('intel.aiDraftNote') }}</span>
             </div>
             <div class="panel-body">
               <DataState
                 v-if="!blocks.length"
                 state="empty"
-                title="暂无正文"
-                message="本条情报只包含摘要与来源引用，未提供结构化正文。"
+                :title="t('intel.emptyBodyTitle')"
+                :message="t('intel.emptyBodyMessage')"
               />
               <div v-else class="prose">
                 <template v-for="(block, index) in blocks" :key="index">
@@ -154,7 +159,7 @@ watch(() => route.params.slug, load, { immediate: true })
 
           <div v-if="item.why_it_matters" class="panel" style="margin-top: var(--gap)">
             <div class="panel-head">
-              <h2 class="panel-title">为何值得关注</h2>
+              <h2 class="panel-title">{{ t('intel.whyMatters') }}</h2>
             </div>
             <div class="panel-body">
               <p class="prose" style="margin: 0">{{ item.why_it_matters }}</p>
@@ -163,14 +168,14 @@ watch(() => route.params.slug, load, { immediate: true })
 
           <div class="panel" style="margin-top: var(--gap)">
             <div class="panel-head">
-              <h2 class="panel-title">来源引用</h2>
-              <span class="panel-more">{{ item.source_refs.length }} 条</span>
+              <h2 class="panel-title">{{ t('intel.sources') }}</h2>
+              <span class="panel-more">{{ item.source_refs.length }} {{ t('common.items') }}</span>
             </div>
             <DataState
               v-if="!item.source_refs.length"
               state="empty"
-              title="暂无来源引用"
-              message="该条目未附带可核验的公开来源链接，请谨慎参考。"
+              :title="t('intel.emptySourcesTitle')"
+              :message="t('intel.emptySourcesMessage')"
             />
             <div v-else class="panel-body" style="padding-top: 4px">
               <div v-for="(ref, index) in item.source_refs" :key="`${ref.url}-${index}`" class="evidence">
@@ -179,7 +184,7 @@ watch(() => route.params.slug, load, { immediate: true })
                   {{ ref.url }}
                 </div>
                 <div v-if="ref.observed_at" style="font-size: 11.5px; color: var(--muted-dim)">
-                  观测于 {{ formatDate(ref.observed_at, true) }}（Asia/Shanghai）
+                  {{ t('intel.observedAt') }} {{ formatDate(ref.observed_at, true) }} (Asia/Shanghai)
                 </div>
               </div>
             </div>
@@ -187,19 +192,17 @@ watch(() => route.params.slug, load, { immediate: true })
 
           <div class="panel" style="margin-top: var(--gap)">
             <div class="panel-head">
-              <h2 class="panel-title">时间与信任说明</h2>
+              <h2 class="panel-title">{{ t('intel.timeTrust') }}</h2>
             </div>
             <div class="panel-body">
               <dl class="kv">
-                <dt>来源事件时间</dt>
+                <dt>{{ t('intel.sourceEventTime') }}</dt>
                 <dd>{{ formatDate(item.source_published_at, true) }}</dd>
-                <dt>平台采集时间</dt>
+                <dt>{{ t('intel.collectedTime') }}</dt>
                 <dd>{{ formatDate(item.collected_at, true) }}</dd>
               </dl>
               <p class="prose" style="margin: 12px 0 0; font-size: 12.5px">
-                <code>source_published_at</code> 是来源方发布该事件的时间，<code>collected_at</code>
-                是本平台抓取并入库的时间，二者含义不同，可能相差数小时甚至数天。判断内容新鲜度请以来源事件时间为准；
-                本平台采集时间只表示「我们何时看到它」。若来源未提供可靠发布时间，该字段会留空，平台不自行推断。
+                <code>source_published_at</code> {{ t('intel.trustA') }}<code>collected_at</code> {{ t('intel.trustB') }}
               </p>
             </div>
           </div>
@@ -208,30 +211,30 @@ watch(() => route.params.slug, load, { immediate: true })
         <aside>
           <div class="panel">
             <div class="panel-head">
-              <h2 class="panel-title">采集信息</h2>
+              <h2 class="panel-title">{{ t('intel.collectionInfo') }}</h2>
             </div>
             <div class="panel-body">
               <dl class="kv">
-                <dt>分类</dt>
+                <dt>{{ t('intel.category') }}</dt>
                 <dd>{{ categoryName(item.category) }}</dd>
-                <dt>类型</dt>
-                <dd>{{ itemTypeLabels[item.item_type] ?? item.item_type }}</dd>
-                <dt>发布状态</dt>
-                <dd>{{ item.published_at ? '已发布' : '尚未标注发布时间' }}</dd>
-                <dt>发布时间</dt>
+                <dt>{{ t('agent.type') }}</dt>
+                <dd>{{ itemTypeLabel(item.item_type) }}</dd>
+                <dt>{{ t('intel.publishStatus') }}</dt>
+                <dd>{{ item.published_at ? t('daily.statusPublished') : t('intel.noPublishTime') }}</dd>
+                <dt>{{ t('intel.publishTime') }}</dt>
                 <dd>{{ formatDate(item.published_at, true) }}</dd>
-                <dt>来源时间</dt>
+                <dt>{{ t('intel.sourceTime') }}</dt>
                 <dd>{{ formatDate(item.source_published_at, true) }}</dd>
-                <dt>采集时间</dt>
+                <dt>{{ t('intel.collectedAt') }}</dt>
                 <dd>{{ formatDate(item.collected_at, true) }}</dd>
-                <dt>置信度</dt>
-                <dd>{{ confidenceText ?? '来源未提供' }}</dd>
-                <dt>标签</dt>
+                <dt>{{ t('intel.confidence') }}</dt>
+                <dd>{{ confidenceText ?? t('intel.sourceMissing') }}</dd>
+                <dt>{{ t('intel.tags') }}</dt>
                 <dd v-if="item.tags.length" style="display: flex; flex-wrap: wrap; gap: 4px">
                   <span v-for="tag in item.tags" :key="tag" class="chip">{{ tag }}</span>
                 </dd>
-                <dd v-else>未标注</dd>
-                <dt>条目标识</dt>
+                <dd v-else>{{ t('common.unlabeled') }}</dd>
+                <dt>{{ t('intel.slug') }}</dt>
                 <dd style="overflow-wrap: anywhere">{{ item.slug }}</dd>
               </dl>
             </div>

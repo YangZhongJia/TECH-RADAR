@@ -5,6 +5,7 @@ import { adminApi, ApiError } from '@/api/client'
 import type { AdminOverviewData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import { formatDate, formatNumber, relativeTime } from '@/utils/format'
+import { t } from '@/utils/i18n'
 
 interface AuditEntry {
   id: string
@@ -35,44 +36,44 @@ const metrics = computed<MetricItem[]>(() => {
   const d = data.value
   if (!d) return []
   return [
-    { label: '待审核', value: formatNumber(d.pending_review), note: '待处理情报条目' },
-    { label: '已发布情报', value: formatNumber(d.published_intelligence), note: '前台可见内容' },
-    { label: 'GitHub 项目', value: formatNumber(d.projects), note: '已收录项目' },
-    { label: 'AI Agent', value: formatNumber(d.agents), note: '已收录 Agent' },
-    { label: '大模型', value: formatNumber(d.models), note: '已收录模型' },
-    { label: '日报', value: formatNumber(d.reports), note: '累计草稿与发布' },
-    { label: '异常数据源', value: formatNumber(d.sources_degraded), note: 'status = degraded' },
+    { label: t('ov.mPending'), value: formatNumber(d.pending_review), note: t('ov.nPending') },
+    { label: t('ov.mPublished'), value: formatNumber(d.published_intelligence), note: t('ov.nPublished') },
+    { label: t('ov.mProjects'), value: formatNumber(d.projects), note: t('ov.nProjects') },
+    { label: t('ov.mAgents'), value: formatNumber(d.agents), note: t('ov.nAgents') },
+    { label: t('ov.mModels'), value: formatNumber(d.models), note: t('ov.nModels') },
+    { label: t('ov.mReports'), value: formatNumber(d.reports), note: t('ov.nReports') },
+    { label: t('ov.mDegraded'), value: formatNumber(d.sources_degraded), note: t('ov.nDegraded') },
     {
-      label: '最近成功采集',
+      label: t('ov.mLastRun'),
       value: d.last_success_at ? formatDate(d.last_success_at, true) : '—',
-      note: d.last_success_at ? relativeTime(d.last_success_at) : '暂无成功记录',
+      note: d.last_success_at ? relativeTime(d.last_success_at) : t('ov.nLastRun'),
       compact: true,
     },
   ]
 })
 
 const quickLinks = [
-  { to: '/admin/review', label: '审核队列', desc: '编辑、通过或驳回待审核情报' },
-  { to: '/admin/sources', label: '数据源', desc: '查看采集健康度并触发手动采集' },
-  { to: '/admin/tasks', label: '采集任务', desc: '核对请求量与写入结果' },
-  { to: '/admin/reports', label: '每日日报', desc: '生成草稿并发布给前台' },
+  { to: '/admin/review', label: t('ov.qReview'), desc: t('ov.dReview') },
+  { to: '/admin/sources', label: t('ov.qSources'), desc: t('ov.dSources') },
+  { to: '/admin/tasks', label: t('ov.qTasks'), desc: t('ov.dTasks') },
+  { to: '/admin/reports', label: t('ov.qReports'), desc: t('ov.dReports') },
 ]
 
 const actionLabels: Record<string, string> = {
-  edit: '编辑',
-  approve: '通过',
-  reject: '驳回',
-  archive: '归档',
-  toggle: '切换数据源',
-  run: '手动采集',
-  build: '生成日报',
-  publish: '发布日报',
+  edit: t('ov.actEdit'),
+  approve: t('ov.actApprove'),
+  reject: t('ov.actReject'),
+  archive: t('ov.actArchive'),
+  toggle: t('ov.actToggle'),
+  run: t('ov.actRun'),
+  build: t('ov.actBuild'),
+  publish: t('ov.actPublish'),
 }
 
 const targetLabels: Record<string, string> = {
-  intelligence: '情报',
-  source: '数据源',
-  report: '日报',
+  intelligence: t('ov.tgtIntelligence'),
+  source: t('ov.tgtSource'),
+  report: t('ov.tgtReport'),
 }
 
 function actionLabel(action: string): string {
@@ -91,7 +92,7 @@ async function load() {
     const res = await adminApi.overview()
     data.value = res.data
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : '加载运营概览失败'
+    error.value = err instanceof ApiError ? err.message : t('ov.loadFail')
   } finally {
     loading.value = false
   }
@@ -104,7 +105,7 @@ async function loadAudit() {
     const res = await adminApi.audit()
     audit.value = res.data.slice(0, 10)
   } catch (err) {
-    auditError.value = err instanceof ApiError ? err.message : '加载审核日志失败'
+    auditError.value = err instanceof ApiError ? err.message : t('ov.auditFail')
   } finally {
     auditLoading.value = false
   }
@@ -120,16 +121,16 @@ onMounted(() => {
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">运营概览</h1>
-        <p class="page-sub">审核、采集与日报的实时状态。所有数字直接来自后台数据库。</p>
+        <h1 class="page-title">{{ t('ov.title') }}</h1>
+        <p class="page-sub">{{ t('ov.sub') }}</p>
       </div>
-      <RouterLink class="btn btn-primary btn-sm" to="/admin/review">前往审核队列</RouterLink>
+      <RouterLink class="btn btn-primary btn-sm" to="/admin/review">{{ t('ov.goReview') }}</RouterLink>
     </header>
 
     <DataState v-if="loading" state="loading" />
     <DataState v-else-if="error" state="error" :message="error" />
     <template v-else-if="data">
-      <section class="metric-strip admin-metrics" aria-label="后台核心指标">
+      <section class="metric-strip admin-metrics" :aria-label="t('ov.metricsAria')">
         <article v-for="metric in metrics" :key="metric.label" class="metric">
           <div style="min-width: 0">
             <div class="metric-value" :style="metric.compact ? 'font-size: 14px' : undefined">{{ metric.value }}</div>
@@ -139,7 +140,7 @@ onMounted(() => {
         </article>
       </section>
 
-      <section class="quick-grid" aria-label="快捷入口">
+      <section class="quick-grid" :aria-label="t('ov.quickAria')">
         <RouterLink v-for="link in quickLinks" :key="link.to" :to="link.to" class="quick-link">
           <strong>{{ link.label }}</strong>
           <span>{{ link.desc }}</span>
@@ -148,23 +149,23 @@ onMounted(() => {
 
       <section class="panel" style="margin-top: var(--gap)">
         <div class="panel-head">
-          <h2 class="panel-title">最近审核日志</h2>
-          <span class="panel-more">最近 10 条</span>
+          <h2 class="panel-title">{{ t('ov.auditTitle') }}</h2>
+          <span class="panel-more">{{ t('ov.auditMore') }}</span>
         </div>
 
         <div class="panel-body">
           <DataState v-if="auditLoading" state="loading" />
           <DataState v-else-if="auditError" state="error" :message="auditError" />
-          <DataState v-else-if="!audit.length" state="empty" title="暂无审核日志" message="后台的编辑、发布与采集操作会记录在这里。" />
+          <DataState v-else-if="!audit.length" state="empty" :title="t('ov.emptyAudit')" :message="t('ov.emptyAuditMsg')" />
           <div v-else class="table-wrap">
             <table class="table">
               <thead>
                 <tr>
-                  <th>时间</th>
-                  <th>操作</th>
-                  <th>对象</th>
-                  <th>操作者</th>
-                  <th>原因</th>
+                  <th>{{ t('ov.thTime') }}</th>
+                  <th>{{ t('ov.thAction') }}</th>
+                  <th>{{ t('ov.thTarget') }}</th>
+                  <th>{{ t('ov.thActor') }}</th>
+                  <th>{{ t('ov.thReason') }}</th>
                 </tr>
               </thead>
               <tbody>

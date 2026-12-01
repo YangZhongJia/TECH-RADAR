@@ -1171,6 +1171,13 @@ button {
   min-width: 0;
 }
 
+/* A list inside a stretched panel: it takes the remaining height so the slack
+   lands after the last row rather than as one blank block inside the panel. */
+.list-fill {
+  flex: 1;
+  min-height: 0;
+}
+
 /* Left column of the homepage triad: chart above the new-project list, so the
    two shorter panels share a column instead of leaving a blank band under them. */
 .home-stack {

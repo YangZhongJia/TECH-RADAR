@@ -1,4 +1,5 @@
 import type {
+  AdminAnalyticsData,
   AdminMe,
   AdminOverviewData,
   AgentData,
@@ -24,7 +25,35 @@ import type {
   TaskData,
 } from '@/types/api'
 
+import { t } from '@/utils/i18n'
 const BASE = '/api/v1'
+
+/**
+ * Server messages are Chinese constants. Map the known error codes to localized
+ * copy; unknown codes fall back to the server message so nothing is swallowed.
+ */
+function localizedError(code: string | undefined, message: string | undefined, path: string): string {
+  if (!code) return message ?? ''
+  if (code === 'NOT_FOUND') {
+    const scope = /^\/projects/.test(path)
+      ? 'project'
+      : /^\/rankings/.test(path)
+        ? 'ranking'
+        : /^\/agents/.test(path)
+          ? 'agent'
+          : /^\/models/.test(path)
+            ? 'model'
+            : /^\/intelligence/.test(path)
+              ? 'intelligence'
+              : 'default'
+    const key = `api.NOT_FOUND.${scope}`
+    const text = t(key)
+    return text === key ? (message ?? '') : text
+  }
+  const key = `api.${code}`
+  const text = t(key)
+  return text === key ? (message ?? '') : text
+}
 
 export class ApiError extends Error {
   code: string
@@ -54,7 +83,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<Envelop
   try {
     response = await fetch(`${BASE}${path}`, { ...init, headers, credentials: 'include' })
   } catch {
-    throw new ApiError('无法连接服务端，请确认 API 已启动', 'NETWORK_ERROR', 0, null)
+    throw new ApiError(t('err.network'), 'NETWORK_ERROR', 0, null)
   }
   let payload: unknown = null
   try {
@@ -65,7 +94,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<Envelop
   if (!response.ok) {
     const err = (payload as { error?: { code?: string; message?: string; request_id?: string } } | null)?.error
     throw new ApiError(
-      err?.message || `请求失败（HTTP ${response.status}）`,
+      localizedError(err?.code, err?.message, path) || t('err.http').replace('{status}', String(response.status)),
       err?.code || 'HTTP_ERROR',
       response.status,
       err?.request_id ?? null,
@@ -165,6 +194,7 @@ export const adminApi = {
   logout: () => request<{ ok: boolean }>('/admin/auth/logout', { method: 'POST' }),
   me: () => request<AdminMe>('/admin/me'),
   overview: () => request<AdminOverviewData>('/admin/overview'),
+  analytics: (days = 30) => request<AdminAnalyticsData>(`/admin/analytics${qs({ days })}`),
   queue: (params: { status?: string; category?: string; page?: number; page_size?: number } = {}) =>
     request<ReviewQueueItem[]>(`/admin/review/queue${qs(params)}`),
   review: (id: string) => request<ReviewDetailData>(`/admin/review/${id}`),

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRefreshOnVisible } from '@/composables/useRefreshOnVisible'
 import { RouterLink } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { DailyReportData, DailySummary, IntelligenceCardData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import SourceAvatar from '@/components/SourceAvatar.vue'
 import { categoryName, formatDate, formatNumber, relativeTime } from '@/utils/format'
+import { t } from '@/utils/i18n'
+import { reportHeading, reportIntro, sectionTitle } from '@/utils/labels'
 
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -27,7 +30,7 @@ async function load() {
   const [listResult, latestResult] = await Promise.allSettled([api.dailyList(), api.dailyLatest()])
 
   if (listResult.status === 'rejected') {
-    error.value = listResult.reason instanceof ApiError ? listResult.reason.message : '加载日报列表失败'
+    error.value = listResult.reason instanceof ApiError ? listResult.reason.message : t('daily.emptyListTitle')
     loading.value = false
     return
   }
@@ -38,7 +41,7 @@ async function load() {
   } else if (latestResult.reason instanceof ApiError && latestResult.reason.status === 404) {
     report.value = null
   } else {
-    error.value = latestResult.reason instanceof ApiError ? latestResult.reason.message : '加载最新日报失败'
+    error.value = latestResult.reason instanceof ApiError ? latestResult.reason.message : t('state.error.title')
     loading.value = false
     return
   }
@@ -46,6 +49,7 @@ async function load() {
 }
 
 onMounted(load)
+useRefreshOnVisible(load)
 </script>
 
 <template>
@@ -56,11 +60,11 @@ onMounted(load)
     <template v-else>
       <header class="page-head">
         <div>
-          <h1 class="page-title">每日情报</h1>
-          <p class="page-sub">按北京时间自然日汇总的项目、讨论与论文，均标注来源与采集时间。</p>
+          <h1 class="page-title">{{ t('daily.title') }}</h1>
+          <p class="page-sub">{{ t('daily.subtitle') }}</p>
         </div>
         <RouterLink v-if="report" class="btn btn-ghost btn-sm" :to="`/daily/${report.report_date}`">
-          本期的固定链接
+          {{ t('daily.permalink') }}
         </RouterLink>
       </header>
 
@@ -68,16 +72,16 @@ onMounted(load)
         <aside class="col-4">
           <div class="panel">
             <div class="panel-head">
-              <h2 class="panel-title">已发布日报</h2>
-              <span class="panel-more">{{ reports.length }} 期</span>
+              <h2 class="panel-title">{{ t('daily.publishedList') }}</h2>
+              <span class="panel-more">{{ reports.length }} {{ t('daily.issuesUnit') }}</span>
             </div>
             <DataState
               v-if="!reports.length"
               state="empty"
-              title="暂无已发布日报"
-              message="日报需经人工审核后才会公开，请稍后再来。"
+              :title="t('daily.emptyListTitle')"
+              :message="t('daily.emptyListMessage')"
             />
-            <nav v-else aria-label="日报列表">
+            <nav v-else :aria-label="t('daily.listLabel')">
               <RouterLink
                 v-for="entry in reports"
                 :key="entry.report_date"
@@ -87,9 +91,9 @@ onMounted(load)
               >
                 <span class="rank-main">
                   <span class="rank-name" style="display: block">{{ formatDate(entry.report_date) }}</span>
-                  <span class="rank-desc" style="display: block">{{ entry.title }}</span>
+                  <span class="rank-desc" style="display: block">{{ reportHeading(entry.report_date, entry.title) }}</span>
                 </span>
-                <span class="chip success">已发布</span>
+                <span class="chip success">{{ t('daily.statusPublished') }}</span>
               </RouterLink>
             </nav>
           </div>
@@ -99,78 +103,78 @@ onMounted(load)
           <DataState
             v-if="!report"
             state="empty"
-            title="还没有已发布的日报"
-            message="最新一期日报仍处于 AI 与人工审核流程中。审核通过后会出现在此处，本平台不会用占位内容代替真实报告。"
+            :title="t('daily.emptyListTitle')"
+            :message="t('daily.emptyListMessage')"
           />
 
           <template v-else>
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">{{ report.title }}</h2>
+                <h2 class="panel-title">{{ reportHeading(report.report_date, report.title) }}</h2>
                 <span class="panel-more">
                   {{ formatDate(report.report_date) }} · {{ relativeTime(report.published_at) }}
                 </span>
               </div>
               <div class="panel-body">
-                <p v-if="report.intro" class="prose" style="margin: 0 0 12px">{{ report.intro }}</p>
+                <p v-if="report.intro" class="prose" style="margin: 0 0 12px">{{ reportIntro(report.report_date, report.stats.partial, report.intro) }}</p>
                 <div class="detail-meta">
-                  <span class="chip success">已发布</span>
-                  <span v-if="report.stats.partial === true" class="chip warning">当日进行中</span>
+                  <span class="chip success">{{ t('daily.statusPublished') }}</span>
+                  <span v-if="report.stats.partial === true" class="chip warning">{{ t('daily.statusInProgress') }}</span>
                   <span class="chip">{{ report.timezone }}</span>
-                  <span class="chip">生成于 {{ formatDate(report.generated_at, true) }}</span>
+                  <span class="chip">{{ t('daily.generatedAt') }} {{ formatDate(report.generated_at, true) }}</span>
                 </div>
               </div>
             </div>
 
-            <section class="metric-strip" aria-label="日报统计">
+            <section class="metric-strip" :aria-label="t('daily.dailyStats')">
               <article class="metric">
                 <div style="min-width: 0">
                   <div class="metric-value">{{ formatNumber(stat('items')) }}</div>
-                  <div class="metric-label">条目</div>
-                  <div class="metric-window">本期全部情报</div>
+                  <div class="metric-label">{{ t('daily.statItems') }}</div>
+                  <div class="metric-window">{{ t('daily.statItemsWindow') }}</div>
                 </div>
               </article>
               <article class="metric">
                 <div style="min-width: 0">
                   <div class="metric-value">{{ formatNumber(stat('projects')) }}</div>
-                  <div class="metric-label">项目</div>
-                  <div class="metric-window">GitHub 仓库</div>
+                  <div class="metric-label">{{ t('daily.statProjects') }}</div>
+                  <div class="metric-window">{{ t('daily.statProjectsWindow') }}</div>
                 </div>
               </article>
               <article class="metric">
                 <div style="min-width: 0">
                   <div class="metric-value">{{ formatNumber(stat('discussions')) }}</div>
-                  <div class="metric-label">讨论</div>
-                  <div class="metric-window">社区与技术讨论</div>
+                  <div class="metric-label">{{ t('daily.statDiscussions') }}</div>
+                  <div class="metric-window">{{ t('daily.statDiscussionsWindow') }}</div>
                 </div>
               </article>
               <article class="metric">
                 <div style="min-width: 0">
                   <div class="metric-value">{{ formatNumber(stat('papers')) }}</div>
-                  <div class="metric-label">论文</div>
-                  <div class="metric-window">arXiv 新提交</div>
+                  <div class="metric-label">{{ t('daily.statPapers') }}</div>
+                  <div class="metric-window">{{ t('daily.statPapersWindow') }}</div>
                 </div>
               </article>
               <article class="metric">
                 <div style="min-width: 0">
-                  <div class="metric-value">{{ report.stats.partial === true ? '进行中' : '已完结' }}</div>
-                  <div class="metric-label">当日状态</div>
+                  <div class="metric-value">{{ report.stats.partial === true ? t('daily.statusRunning') : t('daily.statusComplete') }}</div>
+                  <div class="metric-label">{{ t('daily.statStatus') }}</div>
                   <div class="metric-window">{{ report.timezone }}</div>
                 </div>
               </article>
             </section>
 
             <p class="chart-note" style="padding: 10px 0 0">
-              统计窗口为
+              {{ t('daily.windowPre') }}
               <span style="color: var(--fg)">{{ report.timezone }} 00:00–24:00</span>
-              自然日。当 stats.partial 为 true 时表示当日采集仍在进行，条目数会继续增长；平台不会预告最终数量。
+              {{ t('daily.windowPost') }}
             </p>
 
             <DataState
               v-if="!report.sections.length"
               state="empty"
-              title="本期暂无条目"
-              message="该日报已发布，但审核通过的情报条目为空。"
+              :title="t('daily.emptySectionsTitle')"
+              :message="t('daily.emptySectionsMessage')"
             />
 
             <section
@@ -180,8 +184,8 @@ onMounted(load)
               style="margin-top: var(--gap)"
             >
               <div class="panel-head">
-                <h2 class="panel-title">{{ section.title }}</h2>
-                <span class="panel-more">{{ section.items.length }} 条</span>
+                <h2 class="panel-title">{{ sectionTitle(section.section_key, section.title) }}</h2>
+                <span class="panel-more">{{ section.items.length }} {{ t('common.items') }}</span>
               </div>
               <div class="panel-body">
                 <div class="card-grid">
@@ -194,7 +198,7 @@ onMounted(load)
                     <div class="project-card-head">
                       <SourceAvatar :src="item.avatar_url" :name="item.title" :size="20" />
                       <span class="chip accent">{{ categoryName(item.category) }}</span>
-                      <span v-if="item.ai_generated" class="chip warning" style="margin-left: auto">AI 整理</span>
+                      <span v-if="item.ai_generated" class="chip warning" style="margin-left: auto">{{ t('daily.aiGenerated') }}</span>
                     </div>
                     <div class="project-card-title">{{ item.title }}</div>
                     <p class="project-card-desc">{{ item.summary }}</p>

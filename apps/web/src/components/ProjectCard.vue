@@ -5,6 +5,7 @@ import type { ProjectCardData } from '@/types/api'
 import { categoryName, formatCompact, formatDelta } from '@/utils/format'
 import { topicName } from '@/utils/topics'
 import SourceAvatar from '@/components/SourceAvatar.vue'
+import { t } from '@/utils/i18n'
 
 const props = defineProps<{ project: ProjectCardData; badgeKey?: string }>()
 const emit = defineEmits<{ compare: [slug: string] }>()
@@ -16,7 +17,7 @@ const badge = computed(() => {
 })
 
 const summary = computed(
-  () => props.project.one_liner_zh || props.project.description_zh || '来源未提供项目简介',
+  () => props.project.one_liner_zh || props.project.description_zh || t('card.noSummary'),
 )
 </script>
 
@@ -27,7 +28,7 @@ const summary = computed(
       style="display: flex; flex-direction: column; gap: 10px; min-width: 0"
     >
       <div class="project-card-head">
-        <SourceAvatar :src="project.avatar_url" :name="project.name" :label="`${project.owner} 的图标`" />
+        <SourceAvatar :src="project.avatar_url" :name="project.name" :label="`${project.owner} · ${t('common.iconAlt')}`" />
         <div style="min-width: 0">
           <div class="project-card-title">{{ project.name }}</div>
           <div class="project-card-owner">{{ project.owner }}</div>
@@ -50,10 +51,10 @@ const summary = computed(
         type="button"
         class="btn btn-ghost btn-sm"
         style="margin-left: auto"
-        :title="`将 ${project.name} 加入对比`"
+        :title="`${project.name} · ${t('card.compareAdd')}`"
         @click="emit('compare', project.slug)"
       >
-        + 加入对比
+        + {{ t('card.compareAdd') }}
       </button>
       <span v-if="project.primary_language">{{ project.primary_language }}</span>
     </div>

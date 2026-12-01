@@ -6,6 +6,7 @@ import type { ModelData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import { formatCompact } from '@/utils/format'
 import SourceAvatar from '@/components/SourceAvatar.vue'
+import { t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,10 +16,10 @@ function queryValue(value: unknown): string {
 }
 
 const sortOptions = [
-  { key: 'likes', label: '按点赞' },
-  { key: 'downloads', label: '按下载' },
-  { key: 'name', label: '按名称' },
-  { key: 'heat', label: '按热度' },
+  { key: 'likes', labelKey: 'models.sortLikes' },
+  { key: 'downloads', labelKey: 'models.sortDownloads' },
+  { key: 'name', labelKey: 'models.sortName' },
+  { key: 'heat', labelKey: 'models.sortHeat' },
 ]
 
 const q = ref(queryValue(route.query.q))
@@ -42,7 +43,7 @@ async function loadBoard() {
     const res = await api.benchmarkLeaderboard('swebench_verified')
     board.value = res.data
   } catch (err) {
-    boardError.value = err instanceof ApiError ? err.message : '加载评测榜失败'
+    boardError.value = err instanceof ApiError ? err.message : t('models.boardLoadFailed')
   } finally {
     boardLoading.value = false
   }
@@ -75,7 +76,7 @@ async function fetchModels() {
     }
   } catch (err) {
     if (seq !== requestSeq) return
-    error.value = err instanceof ApiError ? err.message : '加载模型目录失败'
+    error.value = err instanceof ApiError ? err.message : t('models.loadFailed')
     models.value = []
   } finally {
     if (seq === requestSeq) loading.value = false
@@ -99,7 +100,7 @@ async function init() {
     }
   } catch (err) {
     if (seq !== requestSeq) return
-    error.value = err instanceof ApiError ? err.message : '加载模型目录失败'
+    error.value = err instanceof ApiError ? err.message : t('models.loadFailed')
     loading.value = false
   }
 }
@@ -147,9 +148,9 @@ watch(
 
 const resultHint = computed(() => {
   const filters: string[] = []
-  if (q.value) filters.push(`关键词「${q.value}」`)
-  if (provider.value) filters.push(`发布方「${provider.value}」`)
-  return filters.length ? `当前筛选：${filters.join(' · ')}` : '展示全部已收录模型'
+  if (q.value) filters.push(`${t('models.filterKeyword')}: ${q.value}`)
+  if (provider.value) filters.push(`${t('models.filterProvider')}: ${provider.value}`)
+  return filters.length ? `${t('models.filterCurrent')} ${filters.join(' · ')}` : t('models.showingAll')
 })
 
 onMounted(() => {
@@ -165,24 +166,24 @@ onBeforeUnmount(() => {
   <div class="page">
     <div class="page-head">
       <div>
-        <h1 class="page-title">大模型</h1>
-        <p class="page-sub">Hugging Face 收录模型目录，以及 SWE-bench Verified 官方运行结果（同一配置内排序）。</p>
+        <h1 class="page-title">{{ t('models.title') }}</h1>
+        <p class="page-sub">{{ t('models.subtitle') }}</p>
       </div>
-      <RouterLink class="btn btn-ghost btn-sm" to="/rankings">查看排行榜</RouterLink>
+      <RouterLink class="btn btn-ghost btn-sm" to="/rankings">{{ t('common.viewRankings') }}</RouterLink>
     </div>
 
     <div class="panel" style="margin-bottom: var(--gap)">
       <div class="panel-body" style="display: flex; gap: 10px; align-items: flex-start">
-        <span class="chip warning">数据说明</span>
+        <span class="chip warning">{{ t('agents.dataNote') }}</span>
         <span style="font-size: 12.5px; color: var(--muted); line-height: 1.6">
-          模型条目与下载、点赞数据来自 Hugging Face 公开页面。基准排名受 agent 配置与版本影响，<strong style="color: var(--fg)">不代表模型在任何场景下的绝对能力</strong>。
+          {{ t('models.notePre') }}<strong style="color: var(--fg)">{{ t('models.noteStrong') }}</strong>{{ t('models.notePost') }}
         </span>
       </div>
     </div>
 
     <div class="tabs" role="tablist" style="margin-bottom: 14px">
       <button class="tab" :class="{ active: tab === 'directory' }" role="tab" :aria-selected="tab === 'directory'" @click="selectTab('directory')">
-        模型目录
+        {{ t('models.tabDirectory') }}
       </button>
       <button class="tab" :class="{ active: tab === 'swebench' }" role="tab" :aria-selected="tab === 'swebench'" @click="selectTab('swebench')">
         SWE-bench Verified
@@ -195,14 +196,14 @@ onBeforeUnmount(() => {
       <DataState
         v-else-if="!board || !board.groups.length"
         state="empty"
-        title="暂无评测结果"
-        message="等待 SWE-bench 采集任务写入官方运行记录。"
+        :title="t('models.boardEmptyTitle')"
+        :message="t('models.boardEmptyMessage')"
       />
       <template v-else>
         <div class="panel-head">
           <h2 class="panel-title">{{ board.name }}</h2>
           <span class="chip" style="margin-left: auto">{{ board.publisher }}</span>
-          <a v-if="board.methodology_url" class="panel-more" :href="board.methodology_url" target="_blank" rel="noopener noreferrer">评测方法 ↗</a>
+          <a v-if="board.methodology_url" class="panel-more" :href="board.methodology_url" target="_blank" rel="noopener noreferrer">{{ t('models.methodologyLink') }}</a>
         </div>
         <div class="panel-body">
           <p style="font-size: 12.5px; color: var(--muted); line-height: 1.65">{{ board.description }}</p>
@@ -210,19 +211,19 @@ onBeforeUnmount(() => {
         </div>
         <div v-for="group in board.groups" :key="group.model_version" class="table-wrap">
           <div class="toolbar" style="border-top: 1px solid var(--border)">
-            <span class="chip accent">agent 配置：{{ group.model_version }}</span>
-            <span class="chart-note" style="padding: 0">{{ group.entries.length }} 条运行记录</span>
+            <span class="chip accent">{{ t('models.agentConfig') }} {{ group.model_version }}</span>
+            <span class="chart-note" style="padding: 0">{{ group.entries.length }} {{ t('models.runsUnit') }}</span>
           </div>
           <table class="table">
             <thead>
               <tr>
                 <th style="width: 44px">#</th>
-                <th>模型</th>
-                <th>发布方</th>
-                <th class="num">解决率</th>
-                <th class="num">推理强度</th>
-                <th class="num">成本</th>
-                <th>来源</th>
+                <th>{{ t('models.colModel') }}</th>
+                <th>{{ t('models.colProvider') }}</th>
+                <th class="num">{{ t('models.colResolved') }}</th>
+                <th class="num">{{ t('models.colReasoning') }}</th>
+                <th class="num">{{ t('models.colCost') }}</th>
+                <th>{{ t('models.colSource') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -233,12 +234,12 @@ onBeforeUnmount(() => {
                 <td class="num">{{ entry.score.toFixed(1) }}</td>
                 <td class="num">{{ entry.reasoning_effort || '—' }}</td>
                 <td class="num">{{ entry.cost_usd ? `$${entry.cost_usd.toFixed(0)}` : '—' }}</td>
-                <td><a :href="entry.source_url" target="_blank" rel="noopener noreferrer" style="color: var(--cyan); font-size: 12px">运行记录 ↗</a></td>
+                <td><a :href="entry.source_url" target="_blank" rel="noopener noreferrer" style="color: var(--cyan); font-size: 12px">{{ t('models.runRecord') }}</a></td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p class="chart-note">数据来自 SWE-bench 官方 experiments 仓库（verified 数据集）。分数为 % resolved，仅在同一 agent 配置内排序。</p>
+        <p class="chart-note">{{ t('models.boardNote') }}</p>
       </template>
     </div>
 
@@ -249,15 +250,15 @@ onBeforeUnmount(() => {
           class="input"
           style="width: min(100%, 260px)"
           type="search"
-          placeholder="搜索模型名称"
-          aria-label="搜索模型"
+          :placeholder="t('models.searchPlaceholder')"
+          :aria-label="t('models.searchLabel')"
         />
-        <select v-model="provider" class="select" aria-label="发布方筛选">
-          <option value="">全部发布方</option>
+        <select v-model="provider" class="select" :aria-label="t('models.providerFilter')">
+          <option value="">{{ t('common.allProviders') }}</option>
           <option v-for="item in providers" :key="item" :value="item">{{ item }}</option>
         </select>
-        <select v-model="sort" class="select" aria-label="排序方式">
-          <option v-for="item in sortOptions" :key="item.key" :value="item.key">{{ item.label }}</option>
+        <select v-model="sort" class="select" :aria-label="t('models.sortLabel')">
+          <option v-for="item in sortOptions" :key="item.key" :value="item.key">{{ t(item.labelKey) }}</option>
         </select>
         <span class="chart-note" style="padding: 0 0 0 4px">{{ resultHint }}</span>
       </div>
@@ -267,8 +268,8 @@ onBeforeUnmount(() => {
       <DataState
         v-else-if="!models.length"
         state="empty"
-        title="没有匹配的模型"
-        :message="q || provider ? '请调整搜索关键词或发布方后重试。' : '等待采集任务完成后再来查看。'"
+        :title="t('models.emptyTitle')"
+        :message="q || provider ? t('models.emptyFiltered') : t('agents.emptyNoData')"
       />
       <div v-else class="panel-body">
         <div class="card-grid">
@@ -280,17 +281,17 @@ onBeforeUnmount(() => {
                 <div class="project-card-owner">{{ model.provider }}</div>
               </div>
             </div>
-            <p class="project-card-desc">{{ model.description_zh || '来源未提供模型简介' }}</p>
+            <p class="project-card-desc">{{ model.description_zh || t('models.noDescription') }}</p>
             <div style="display: flex; flex-wrap: wrap; gap: 5px">
               <span v-if="model.open_weights !== null" class="chip" :class="model.open_weights ? 'success' : ''">
-                {{ model.open_weights ? '开放权重' : '闭源权重' }}
+                {{ model.open_weights ? t('models.openWeights') : t('models.closedWeights') }}
               </span>
-              <span v-else class="chip">权重未标注</span>
+              <span v-else class="chip">{{ t('models.weightsUnlabeled') }}</span>
               <span v-if="model.license_name" class="chip">{{ model.license_name }}</span>
               <span v-if="model.context_window" class="chip">{{ formatCompact(model.context_window) }} tokens</span>
             </div>
             <div class="project-card-foot">
-              <span>{{ formatCompact(model.downloads) }} 下载</span>
+              <span>{{ formatCompact(model.downloads) }} {{ t('models.downloads') }}</span>
               <span>♥ {{ formatCompact(model.likes) }}</span>
             </div>
           </RouterLink>

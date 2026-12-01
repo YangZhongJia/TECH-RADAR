@@ -4,6 +4,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { adminApi, setCsrfToken } from '@/api/client'
 import type { AdminMe } from '@/types/api'
 import { applyTheme, readTheme, type Theme } from '@/utils/theme'
+import { t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -19,11 +20,12 @@ function toggleTheme() {
 }
 
 const nav = [
-  { to: '/admin', label: '概览', desc: '运营指标与审核日志' },
-  { to: '/admin/review', label: '待审核', desc: '审核并发布情报' },
-  { to: '/admin/sources', label: '数据源', desc: '采集状态与手动采集' },
-  { to: '/admin/tasks', label: '任务', desc: '采集任务运行记录' },
-  { to: '/admin/reports', label: '日报', desc: '生成并发布每日情报' },
+  { to: '/admin', labelKey: 'admin.navOverview', descKey: 'admin.navOverviewDesc' },
+  { to: '/admin/review', labelKey: 'admin.navReview', descKey: 'admin.navReviewDesc' },
+  { to: '/admin/sources', labelKey: 'admin.navSources', descKey: 'admin.navSourcesDesc' },
+  { to: '/admin/tasks', labelKey: 'admin.navTasks', descKey: 'admin.navTasksDesc' },
+  { to: '/admin/analytics', labelKey: 'admin.navAnalytics', descKey: 'admin.navAnalyticsDesc' },
+  { to: '/admin/reports', labelKey: 'admin.navReports', descKey: 'admin.navReportsDesc' },
 ]
 
 const current = computed(() => nav.find((item) => item.to === route.path) ?? nav[0])
@@ -57,7 +59,7 @@ async function logout() {
 
 <template>
   <div class="shell">
-    <aside class="sidebar admin-bar" :class="{ open: navOpen }" aria-label="管理导航">
+    <aside class="sidebar admin-bar" :class="{ open: navOpen }" :aria-label="t('admin.navLabel')">
       <RouterLink to="/admin" class="brand">
         <span class="brand-mark" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -66,10 +68,10 @@ async function logout() {
             <path d="M12 12l7-5" stroke-linecap="round" />
           </svg>
         </span>
-        <span class="brand-name">TECH RADAR<span>管理控制台</span></span>
+        <span class="brand-name">TECH RADAR<span>{{ t('admin.console') }}</span></span>
       </RouterLink>
 
-      <div class="nav-group-label">运营后台</div>
+      <div class="nav-group-label">{{ t('admin.groupOps') }}</div>
       <nav>
         <RouterLink
           v-for="(item, index) in nav"
@@ -81,34 +83,34 @@ async function logout() {
           @click="navOpen = false"
         >
           <span class="nav-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
-          {{ item.label }}
-          <span v-if="item.to === '/admin/review' && me" class="nav-badge">审核</span>
+          {{ t(item.labelKey) }}
+          <span v-if="item.to === '/admin/review' && me" class="nav-badge">{{ t('admin.navBadgeReview') }}</span>
         </RouterLink>
       </nav>
 
       <div class="sidebar-foot">
-        <p>后台操作均写入审核日志，请谨慎发布。</p>
-        <RouterLink to="/" class="back-link">返回前台 →</RouterLink>
+        <p>{{ t('admin.footNote') }}</p>
+        <RouterLink to="/" class="back-link">{{ t('admin.backToSite') }}</RouterLink>
       </div>
     </aside>
 
     <div class="main">
       <header class="topbar">
-        <button class="icon-btn mobile-nav-toggle" type="button" aria-label="打开管理导航" @click="navOpen = !navOpen">
+        <button class="icon-btn mobile-nav-toggle" type="button" :aria-label="t('admin.openNav')" @click="navOpen = !navOpen">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" /></svg>
         </button>
         <div class="admin-heading">
-          <strong>{{ current.label }}</strong>
-          <span>{{ current.desc }}</span>
+          <strong>{{ t(current.labelKey) }}</strong>
+          <span>{{ t(current.descKey) }}</span>
         </div>
         <div class="topbar-actions">
-          <span class="chip">{{ me?.role === 'admin' ? '管理员' : me?.role ?? '读取中' }}</span>
-          <span class="operator">{{ me?.email ?? '正在读取会话…' }}</span>
+          <span class="chip">{{ me?.role === 'admin' ? t('admin.roleAdmin') : me?.role ?? t('admin.reading') }}</span>
+          <span class="operator">{{ me?.email ?? t('admin.sessionReading') }}</span>
           <button
             class="icon-btn theme-toggle"
             type="button"
-            :aria-label="theme === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
-            :title="theme === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
+            :aria-label="theme === 'dark' ? t('admin.toLight') : t('admin.toDark')"
+            :title="theme === 'dark' ? t('admin.toLight') : t('admin.toDark')"
             @click="toggleTheme"
           >
             <svg v-if="theme === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -120,7 +122,7 @@ async function logout() {
             </svg>
           </button>
           <button class="icon-btn" type="button" :disabled="loggingOut" @click="logout">
-            {{ loggingOut ? '退出中…' : '退出登录' }}
+            {{ loggingOut ? t('admin.loggingOut') : t('admin.logout') }}
           </button>
         </div>
       </header>

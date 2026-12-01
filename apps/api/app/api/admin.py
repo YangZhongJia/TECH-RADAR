@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import func, select
@@ -25,14 +26,18 @@ from app.db.models import (
     DailyReport,
     DataSource,
     IntelligenceItem,
+    PageView,
     Project,
     ProjectAnalysis,
     ReviewAction,
 )
 from app.db.session import get_db
 from app.schemas.public import (
+    AdminAnalytics,
     AdminMe,
     AdminOverview,
+    AnalyticsDay,
+    AnalyticsPath,
     Envelope,
     LoginIn,
     ReviewDecision,
@@ -616,3 +621,77 @@ def ensure_admin_user(db: Session) -> None:
         password_hash = hash_password(settings.admin_password)
     db.add(AdminUser(email=email, display_name="管理员", password_hash=password_hash, role="admin"))
     db.commit()
+
+
+@router.get("/analytics")
+def analytics(
+    request: Request,
+    days: int = Query(30, ge=1, le=180),
+    db: Session = Depends(get_db),
+    _: AdminUser = Depends(require_admin),
+):
+    """Daily unique visitors and views, plus the busiest paths.
+
+    Visitors are distinct visitor hashes per day, so a person reading ten pages
+    counts once; views count every page render.
+    """
+    today = datetime.now(UTC).astimezone(ZoneInfo(settings.timezone)).date()
+
+    def day_totals(day):
+        visitors = int(
+            db.execute(
+                select(func.count(func.distinct(PageView.visitor_hash))).where(PageView.view_date == day)
+            ).scalar_one()
+        )
+        views = int(db.execute(select(func.sum(PageView.hits)).where(PageView.view_date == day)).scalar_one() or 0)
+        return visitors, views
+
+    today_visitors, today_views = day_totals(today)
+    yesterday_visitors, _ = day_totals(today - timedelta(days=1))
+
+    def range_visitors(start_day):
+        return int(
+            db.execute(
+                select(func.count(func.distinct(PageView.visitor_hash))).where(PageView.view_date >= start_day)
+            ).scalar_one()
+        )
+
+    day_rows = (
+        db.execute(
+            select(
+                PageView.view_date,
+                func.count(func.distinct(PageView.visitor_hash)),
+                func.sum(PageView.hits),
+            )
+            .where(PageView.view_date >= today - timedelta(days=days - 1))
+            .group_by(PageView.view_date)
+            .order_by(PageView.view_date)
+        )
+        .all()
+    )
+    path_rows = (
+        db.execute(
+            select(
+                PageView.path,
+                func.count(func.distinct(PageView.visitor_hash)),
+                func.sum(PageView.hits),
+            )
+            .where(PageView.view_date >= today - timedelta(days=days - 1))
+            .group_by(PageView.path)
+            .order_by(func.count(func.distinct(PageView.visitor_hash)).desc())
+            .limit(10)
+        )
+        .all()
+    )
+    return envelope(
+        request,
+        AdminAnalytics(
+            today_visitors=today_visitors,
+            today_views=today_views,
+            yesterday_visitors=yesterday_visitors,
+            last7_visitors=range_visitors(today - timedelta(days=6)),
+            last30_visitors=range_visitors(today - timedelta(days=29)),
+            days=[AnalyticsDay(view_date=d, visitors=v, views=int(s or 0)) for d, v, s in day_rows],
+            top_paths=[AnalyticsPath(path=p, visitors=v, views=int(s or 0)) for p, v, s in path_rows],
+        ),
+    )

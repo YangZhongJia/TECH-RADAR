@@ -6,6 +6,7 @@ import type { AgentData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import { formatCompact } from '@/utils/format'
 import SourceAvatar from '@/components/SourceAvatar.vue'
+import { t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,30 +23,31 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 
 const categoryLabels: Record<string, string> = {
-  coding: '编程',
-  browser: '浏览器',
-  desktop: '桌面',
-  research: '研究',
-  workflow: '工作流',
+  coding: 'agents.catCoding',
+  browser: 'agents.catBrowser',
+  desktop: 'agents.catDesktop',
+  research: 'agents.catResearch',
+  workflow: 'agents.catWorkflow',
 }
 
 function categoryLabel(key: string): string {
-  return categoryLabels[key] ?? key
+  return categoryLabels[key] ? t(categoryLabels[key]) : key
 }
 
 const agentTypeLabels: Record<string, string> = {
-  'coding-agent': '编程 Agent',
-  'browser-agent': '浏览器 Agent',
-  'research-agent': '研究 Agent',
-  'workflow-agent': '工作流 Agent',
+  'coding-agent': 'agents.typeCoding',
+  'browser-agent': 'agents.typeBrowser',
+  'desktop-agent': 'agents.typeDesktop',
+  'research-agent': 'agents.typeResearch',
+  'workflow-agent': 'agents.typeWorkflow',
 }
 
 function agentTypeLabel(key: string): string {
-  return agentTypeLabels[key] ?? key
+  return agentTypeLabels[key] ? t(agentTypeLabels[key]) : key
 }
 
 const tabs = computed(() => [
-  { key: '', label: '全部' },
+  { key: '', label: t('agents.all') },
   ...categoryKeys.value.map((key) => ({ key, label: categoryLabel(key) })),
 ])
 
@@ -72,7 +74,7 @@ async function fetchAgents() {
     if (!categoryKeys.value.length) categoryKeys.value = deriveCategories(res.data)
   } catch (err) {
     if (seq !== requestSeq) return
-    error.value = err instanceof ApiError ? err.message : '加载 Agent 目录失败'
+    error.value = err instanceof ApiError ? err.message : t('agents.loadFailed')
     agents.value = []
   } finally {
     if (seq === requestSeq) loading.value = false
@@ -96,7 +98,7 @@ async function init() {
     }
   } catch (err) {
     if (seq !== requestSeq) return
-    error.value = err instanceof ApiError ? err.message : '加载 Agent 目录失败'
+    error.value = err instanceof ApiError ? err.message : t('agents.loadFailed')
     loading.value = false
   }
 }
@@ -157,17 +159,17 @@ onBeforeUnmount(() => {
   <div class="page">
     <div class="page-head">
       <div>
-        <h1 class="page-title">AI Agent</h1>
-        <p class="page-sub">以 GitHub Star 与维护数据观察社区关注度，按类别检索 Agent。</p>
+        <h1 class="page-title">{{ t('agents.title') }}</h1>
+        <p class="page-sub">{{ t('agents.subtitle') }}</p>
       </div>
-      <RouterLink class="btn btn-ghost btn-sm" to="/rankings">查看排行榜</RouterLink>
+      <RouterLink class="btn btn-ghost btn-sm" to="/rankings">{{ t('common.viewRankings') }}</RouterLink>
     </div>
 
     <div class="panel" style="margin-bottom: var(--gap)">
       <div class="panel-body" style="display: flex; gap: 10px; align-items: flex-start">
-        <span class="chip warning">数据说明</span>
+        <span class="chip warning">{{ t('agents.dataNote') }}</span>
         <span style="font-size: 12.5px; color: var(--muted); line-height: 1.6">
-          社区关注度基于 GitHub Star 与维护数据，<strong style="color: var(--fg)">不代表 Agent 能力</strong>。
+          {{ t('agents.notePre') }}<strong style="color: var(--fg)">{{ t('agents.noteStrong') }}</strong>{{ t('agents.notePost') }}
         </span>
       </div>
     </div>
@@ -179,10 +181,10 @@ onBeforeUnmount(() => {
           class="input"
           style="width: min(100%, 280px)"
           type="search"
-          placeholder="搜索 Agent 名称或简介"
-          aria-label="搜索 Agent"
+          :placeholder="t('agents.searchPlaceholder')"
+          :aria-label="t('agents.searchLabel')"
         />
-        <div class="tabs" role="tablist" aria-label="Agent 类别">
+        <div class="tabs" role="tablist" :aria-label="t('agents.categoryLabel')">
           <button
             v-for="tab in tabs"
             :key="tab.key"
@@ -202,8 +204,8 @@ onBeforeUnmount(() => {
       <DataState
         v-else-if="!agents.length"
         state="empty"
-        title="没有匹配的 Agent"
-        :message="q || category ? '请调整搜索关键词或切换类别后重试。' : '等待采集任务完成后再来查看。'"
+        :title="t('agents.emptyTitle')"
+        :message="q || category ? t('agents.emptyFiltered') : t('agents.emptyNoData')"
       />
       <div v-else class="panel-body">
         <div class="card-grid">
@@ -215,10 +217,10 @@ onBeforeUnmount(() => {
                 <div class="project-card-owner">{{ categoryLabel(agent.category) }}</div>
               </div>
               <span class="chip" :class="agent.open_source ? 'success' : ''" style="margin-left: auto">
-                {{ agent.open_source ? '开源' : '闭源' }}
+                {{ agent.open_source ? t('agents.openSource') : t('agents.closedSource') }}
               </span>
             </div>
-            <p class="project-card-desc">{{ agent.one_liner_zh || '来源未提供简介' }}</p>
+            <p class="project-card-desc">{{ agent.one_liner_zh || t('agents.noSummary') }}</p>
             <div v-if="agent.tags.length" style="display: flex; flex-wrap: wrap; gap: 5px">
               <span v-for="tag in agent.tags.slice(0, 4)" :key="tag" class="chip">{{ tag }}</span>
             </div>

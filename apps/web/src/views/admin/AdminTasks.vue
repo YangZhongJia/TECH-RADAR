@@ -4,6 +4,7 @@ import { adminApi, ApiError } from '@/api/client'
 import type { TaskData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import { formatDate, formatNumber } from '@/utils/format'
+import { t } from '@/utils/i18n'
 
 const pageSize = 20
 
@@ -16,22 +17,23 @@ const page = ref(1)
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
 const statusLabels: Record<string, string> = {
-  succeeded: '成功',
-  partial: '部分成功',
-  failed: '失败',
-  running: '运行中',
-  queued: '排队中',
+  succeeded: 'src.runSucceeded',
+  partial: 'src.runPartial',
+  failed: 'src.runFailedStatus',
+  running: 'src.runRunning',
+  queued: 'src.runQueued',
 }
 
 const triggerLabels: Record<string, string> = {
-  manual: '手动',
-  schedule: '定时',
-  retry: '重试',
-  bootstrap: '初始化',
+  manual: 'tasks.triggerManual',
+  schedule: 'tasks.triggerSchedule',
+  retry: 'tasks.triggerRetry',
+  bootstrap: 'tasks.triggerBootstrap',
 }
 
 function statusLabel(status: string): string {
-  return statusLabels[status] ?? status
+  const key = statusLabels[status]
+  return key ? t(key) : status
 }
 
 function statusChip(status: string): string {
@@ -43,11 +45,12 @@ function statusChip(status: string): string {
 }
 
 function triggerLabel(trigger: string): string {
-  return triggerLabels[trigger] ?? trigger
+  const key = triggerLabels[trigger]
+  return key ? t(key) : trigger
 }
 
 function duration(task: TaskData): string {
-  if (!task.finished_at) return task.status === 'running' ? '运行中' : '—'
+  if (!task.finished_at) return task.status === 'running' ? t('tasks.running') : '—'
   const start = Date.parse(task.started_at)
   const finish = Date.parse(task.finished_at)
   if (Number.isNaN(start) || Number.isNaN(finish) || finish < start) return '—'
@@ -65,7 +68,7 @@ async function load() {
     tasks.value = res.data
     total.value = res.meta.total ?? res.data.length
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : '加载采集任务失败'
+    error.value = err instanceof ApiError ? err.message : t('tasks.loadFailed')
   } finally {
     loading.value = false
   }
@@ -85,37 +88,37 @@ onMounted(() => {
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">采集任务</h1>
-        <p class="page-sub">按开始时间倒序展示采集运行记录，包含请求量与写入计数。</p>
+        <h1 class="page-title">{{ t('tasks.title') }}</h1>
+        <p class="page-sub">{{ t('tasks.subtitle') }}</p>
       </div>
-      <span class="chip">共 {{ formatNumber(total) }} 条</span>
+      <span class="chip">{{ t('review.totalPrefix') }} {{ formatNumber(total) }} {{ t('common.items') }}</span>
     </header>
 
     <div class="panel">
       <div class="panel-head">
-        <h2 class="panel-title">运行记录</h2>
-        <span class="panel-more">第 {{ page }} / {{ totalPages }} 页</span>
+        <h2 class="panel-title">{{ t('tasks.records') }}</h2>
+        <span class="panel-more">{{ t('common.page') }} {{ page }} / {{ totalPages }}{{ t('common.pageSuffix') }}</span>
       </div>
 
       <DataState v-if="loading" state="loading" />
       <DataState v-else-if="error" state="error" :message="error" />
-      <DataState v-else-if="!tasks.length" state="empty" title="暂无采集任务" message="数据源运行后会在这里留下记录。" />
+      <DataState v-else-if="!tasks.length" state="empty" :title="t('tasks.emptyTitle')" :message="t('tasks.emptyMessage')" />
       <div v-else class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>来源</th>
-              <th>状态</th>
-              <th>触发</th>
-              <th>开始时间</th>
-              <th>耗时</th>
-              <th class="num">请求</th>
-              <th class="num">读取</th>
-              <th class="num">新增</th>
-              <th class="num">更新</th>
-              <th class="num">跳过</th>
-              <th class="num">失败</th>
-              <th>错误</th>
+              <th>{{ t('tasks.colSource') }}</th>
+              <th>{{ t('tasks.colStatus') }}</th>
+              <th>{{ t('tasks.colTrigger') }}</th>
+              <th>{{ t('tasks.colStart') }}</th>
+              <th>{{ t('tasks.colDuration') }}</th>
+              <th class="num">{{ t('tasks.colRequests') }}</th>
+              <th class="num">{{ t('tasks.colRead') }}</th>
+              <th class="num">{{ t('tasks.colCreated') }}</th>
+              <th class="num">{{ t('tasks.colUpdated') }}</th>
+              <th class="num">{{ t('tasks.colSkipped') }}</th>
+              <th class="num">{{ t('tasks.colFailed') }}</th>
+              <th>{{ t('tasks.colError') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -144,14 +147,14 @@ onMounted(() => {
       </div>
 
       <div v-if="!loading && !error && total > pageSize" class="toolbar" style="border-bottom: 0; border-top: 1px solid var(--border)">
-        <button class="btn btn-ghost btn-sm" type="button" :disabled="page <= 1 || loading" @click="changePage(page - 1)">上一页</button>
-        <span style="color: var(--muted); font-size: 12px">第 {{ page }} / {{ totalPages }} 页</span>
-        <button class="btn btn-ghost btn-sm" type="button" :disabled="page >= totalPages || loading" @click="changePage(page + 1)">下一页</button>
+        <button class="btn btn-ghost btn-sm" type="button" :disabled="page <= 1 || loading" @click="changePage(page - 1)">{{ t('common.prev') }}</button>
+        <span style="color: var(--muted); font-size: 12px">{{ t('common.page') }} {{ page }} / {{ totalPages }}{{ t('common.pageSuffix') }}</span>
+        <button class="btn btn-ghost btn-sm" type="button" :disabled="page >= totalPages || loading" @click="changePage(page + 1)">{{ t('common.next') }}</button>
       </div>
     </div>
 
     <p class="chart-note" style="padding-top: 14px">
-      读取出错不会阻断其他数据源；任务失败原因会截断展示，悬停可查看完整内容。
+      {{ t('tasks.footNote') }}
     </p>
   </div>
 </template>

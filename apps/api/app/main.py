@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -50,6 +50,17 @@ app.add_middleware(
 )
 app.add_middleware(RateLimitMiddleware)
 install_error_handlers(app)
+
+
+@app.middleware("http")
+async def disable_api_caching(request: Request, call_next):
+    """Responses carry no validator, so a browser may serve a stale JSON body
+    from its heuristic cache long after collection has moved on. The data is
+    live, so forbid caching outright."""
+    response = await call_next(request)
+    if request.url.path.startswith(settings.api_prefix):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 app.include_router(public_api.router, prefix=settings.api_prefix, tags=["public"])
 app.include_router(admin_api.router, prefix=f"{settings.api_prefix}/admin", tags=["admin"])

@@ -7,6 +7,7 @@ import DataState from '@/components/DataState.vue'
 import TopicGrid from '@/components/TopicGrid.vue'
 import SourceAvatar from '@/components/SourceAvatar.vue'
 import { categoryName, formatCompact, relativeTime } from '@/utils/format'
+import { t } from '@/utils/i18n'
 
 interface ResultRow {
   title: string
@@ -18,7 +19,7 @@ interface ResultRow {
 
 interface ResultGroup {
   key: string
-  title: string
+  titleKey: string
   rows: ResultRow[]
 }
 
@@ -49,7 +50,7 @@ const groups = computed<ResultGroup[]>(() => {
   return [
     {
       key: 'projects',
-      title: '项目',
+      titleKey: 'searchPage.groupProjects',
       rows: data.projects.map((project) => ({
         title: project.name,
         desc: project.one_liner_zh || project.description_zh || project.full_name,
@@ -60,7 +61,7 @@ const groups = computed<ResultGroup[]>(() => {
     },
     {
       key: 'intelligence',
-      title: '情报',
+      titleKey: 'searchPage.groupIntel',
       rows: data.intelligence.map((item) => ({
         title: item.title,
         desc: item.summary,
@@ -71,7 +72,7 @@ const groups = computed<ResultGroup[]>(() => {
     },
     {
       key: 'agents',
-      title: 'Agent',
+      titleKey: 'searchPage.groupAgents',
       rows: data.agents.map((agent) => ({
         title: agent.name,
         desc: agent.one_liner_zh || agent.description_zh || `${agent.agent_type} · ${categoryName(agent.category)}`,
@@ -82,7 +83,7 @@ const groups = computed<ResultGroup[]>(() => {
     },
     {
       key: 'models',
-      title: '模型',
+      titleKey: 'searchPage.groupModels',
       rows: data.models.map((model) => ({
         title: model.display_name,
         desc: model.description_zh || `${model.provider} · ${model.model_family ?? categoryName(model.category)}`,
@@ -122,7 +123,8 @@ watch(
       query.value = value.trim()
       return
     }
-    // 输入不足 2 个字符时会从地址栏移除 q，不能让这次移除清掉正在输入的文本。
+    // The query is dropped from the address bar below 2 characters; that
+    // removal must not wipe the text still being typed.
     if (value === '' && term.value.trim().length < 2) return
     term.value = value
     query.value = value.trim()
@@ -148,7 +150,7 @@ async function search(text: string) {
   } catch (err) {
     if (seq !== searchSeq) return
     results.value = null
-    error.value = err instanceof ApiError ? err.message : '搜索失败'
+    error.value = err instanceof ApiError ? err.message : t('search.failed')
   } finally {
     if (seq === searchSeq) loading.value = false
   }
@@ -163,7 +165,7 @@ onMounted(async () => {
     const res = await api.topics()
     topics.value = res.data
   } catch (err) {
-    topicsError.value = err instanceof ApiError ? err.message : '加载热门主题失败'
+    topicsError.value = err instanceof ApiError ? err.message : t('searchPage.loadTopicsFailed')
   }
 })
 </script>
@@ -172,8 +174,8 @@ onMounted(async () => {
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">全站搜索</h1>
-        <p class="page-sub">同时检索已发布项目、情报、AI Agent 与模型；结果按来源相关度排列，每行可追溯到原始条目。</p>
+        <h1 class="page-title">{{ t('searchPage.title') }}</h1>
+        <p class="page-sub">{{ t('searchPage.subtitle') }}</p>
       </div>
     </header>
 
@@ -183,12 +185,12 @@ onMounted(async () => {
           v-model="term"
           class="input"
           type="search"
-          placeholder="输入至少 2 个字符，搜索项目、情报、Agent 或模型"
-          aria-label="全站搜索关键词"
+          :placeholder="t('searchPage.placeholder')"
+          :aria-label="t('searchPage.inputLabel')"
           style="width: 100%"
         />
         <p class="chart-note" style="padding-top: 8px">
-          输入后 300 毫秒自动检索；关键词同步到地址栏，可直接分享或刷新。少于 2 个字符不会发起请求。
+          {{ t('searchPage.note') }}
         </p>
       </div>
     </div>
@@ -199,13 +201,13 @@ onMounted(async () => {
       <DataState
         v-if="results && !resultCount"
         state="empty"
-        :title="`未找到与「${query}」相关的内容`"
-        message="搜索只覆盖已发布且通过审核的项目、情报、Agent 与模型；可尝试更短的关键词或浏览主题索引。"
+        :title="t('searchPage.emptyTitlePrefix') + query + t('searchPage.emptyTitleSuffix')"
+        :message="t('searchPage.emptyMessage')"
       />
       <template v-else-if="results">
         <section v-for="group in groups" :key="group.key" class="panel" style="margin-bottom: var(--gap)">
           <div class="panel-head">
-            <h2 class="panel-title">{{ group.title }}</h2>
+            <h2 class="panel-title">{{ t(group.titleKey) }}</h2>
             <span class="chip" style="margin-left: 4px">{{ group.rows.length }}</span>
           </div>
           <div>
@@ -221,22 +223,22 @@ onMounted(async () => {
           </div>
         </section>
         <p class="chart-note">
-          共 {{ resultCount }} 条结果。「项目」仅表示仓库关注度，「Agent」为社区关注榜，「模型」为观察指数，均不代表能力评测。
+          {{ t('searchPage.resultsPrefix') }} {{ resultCount }} {{ t('searchPage.resultsSuffix') }}
         </p>
       </template>
     </template>
     <template v-else>
       <section class="panel">
         <div class="panel-head">
-          <h2 class="panel-title">热门主题</h2>
-          <RouterLink class="panel-more" to="/topics">全部主题</RouterLink>
+          <h2 class="panel-title">{{ t('searchPage.hotTopics') }}</h2>
+          <RouterLink class="panel-more" to="/topics">{{ t('searchPage.allTopics') }}</RouterLink>
         </div>
         <div class="panel-body">
           <p class="chart-note" style="padding-bottom: 12px">
-            {{ query.length ? '至少输入 2 个字符才会检索。' : '尚未输入关键词。' }}可以先从按项目数排序的热门主题进入：
+            {{ query.length ? t('searchPage.promptPartial') : t('searchPage.promptEmpty') }}{{ t('searchPage.promptTail') }}
           </p>
           <DataState v-if="topicsError" state="error" :message="topicsError" />
-          <DataState v-else-if="!hotTopics.length" state="empty" title="暂无主题" message="主题索引生成后会自动出现在这里。" />
+          <DataState v-else-if="!hotTopics.length" state="empty" :title="t('searchPage.emptyTopicsTitle')" :message="t('searchPage.emptyTopicsMessage')" />
           <TopicGrid v-else :topics="hotTopics" dense />
         </div>
       </section>

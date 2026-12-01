@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRefreshOnVisible } from '@/composables/useRefreshOnVisible'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { RankingData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import { formatCompact, formatDate, formatDelta, shortWindow } from '@/utils/format'
 import SourceAvatar from '@/components/SourceAvatar.vue'
+import { t } from '@/utils/i18n'
+import { rankingName } from '@/utils/labels'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,6 +18,8 @@ const rankings = ref<RankingData[]>([])
 const active = ref<string>(String(route.query.type ?? ''))
 
 const tabs = computed(() => rankings.value.map((r) => ({ key: r.key, name: r.name })))
+
+
 const current = computed<RankingData | undefined>(
   () => rankings.value.find((r) => r.key === active.value) ?? rankings.value[0],
 )
@@ -28,7 +33,7 @@ async function load() {
     if (!active.value && res.data[0]) active.value = res.data[0].key
     if (!res.data.length) error.value = null
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : '加载榜单失败'
+    error.value = err instanceof ApiError ? err.message : t('rankings.loadFailed')
   } finally {
     loading.value = false
   }
@@ -47,14 +52,15 @@ watch(
 )
 
 onMounted(load)
+useRefreshOnVisible(load)
 </script>
 
 <template>
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">排行榜</h1>
-        <p class="page-sub">基于真实采集数据的榜单 · 每个榜单标注窗口、算法版本与候选覆盖范围</p>
+        <h1 class="page-title">{{ t('rankings.title') }}</h1>
+        <p class="page-sub">{{ t('rankings.subtitle') }}</p>
       </div>
     </header>
 
@@ -63,8 +69,8 @@ onMounted(load)
     <DataState
       v-else-if="!rankings.length"
       state="empty"
-      title="暂无榜单快照"
-      message="榜单由定时任务计算，采集与排名完成后会自动出现在这里。"
+      :title="t('rankings.emptyTitle')"
+      :message="t('rankings.emptyMessage')"
     />
     <template v-else>
       <div class="tabs" role="tablist" style="margin-bottom: 16px">
@@ -77,7 +83,7 @@ onMounted(load)
           :aria-selected="active === tab.key"
           @click="select(tab.key)"
         >
-          {{ tab.name }}
+          {{ rankingName(tab.key, tab.name) }}
         </button>
       </div>
 
@@ -85,20 +91,20 @@ onMounted(load)
         <div class="col-8">
           <div class="panel">
             <div class="panel-head">
-              <h2 class="panel-title">{{ current.name }}</h2>
-              <span class="chip" style="margin-left: auto">{{ shortWindow(current.window_key) }}窗口</span>
-              <span class="chip">算法 {{ current.methodology_version }}</span>
+              <h2 class="panel-title">{{ rankingName(current.key, current.name) }}</h2>
+              <span class="chip" style="margin-left: auto">{{ shortWindow(current.window_key) }} {{ t('rankings.windowChip') }}</span>
+              <span class="chip">{{ t('rankings.algorithmChip') }} {{ current.methodology_version }}</span>
             </div>
             <div class="table-wrap">
               <table class="table">
                 <thead>
                   <tr>
                     <th style="width: 44px">#</th>
-                    <th>名称</th>
-                    <th>说明</th>
-                    <th class="num">{{ current.entity_type === 'project' ? 'Star' : '关注分' }}</th>
-                    <th class="num">变化</th>
-                    <th class="num">得分</th>
+                    <th>{{ t('rankings.colName') }}</th>
+                    <th>{{ t('rankings.colNote') }}</th>
+                    <th class="num">{{ current.entity_type === 'project' ? 'Star' : t('rankings.colAttentionScore') }}</th>
+                    <th class="num">{{ t('rankings.colChange') }}</th>
+                    <th class="num">{{ t('rankings.colScore') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -124,48 +130,48 @@ onMounted(load)
                   </tr>
                   <tr v-if="!current.entries.length">
                     <td colspan="6">
-                      <DataState state="empty" title="该榜单暂无候选" message="候选集为空或指标不足，不会展示虚构排名。" />
+                      <DataState state="empty" :title="t('rankings.emptyRowTitle')" :message="t('rankings.emptyRowMessage')" />
                     </td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <p class="chart-note">{{ current.coverage_note }}</p>
+            <p class="chart-note">{{ t('note.coverage') }}</p>
           </div>
         </div>
 
         <div class="col-4">
           <div class="panel">
-            <div class="panel-head"><h2 class="panel-title">算法与口径</h2></div>
+            <div class="panel-head"><h2 class="panel-title">{{ t('rankings.methodologyTitle') }}</h2></div>
             <div class="panel-body">
               <p style="font-size: 12.5px; color: var(--muted); line-height: 1.7">
-                {{ current.description || '该榜单按 RANKING_ALGORITHM.md 定义的可解释指标计算。' }}
+                {{ current.description || t('rankings.descriptionFallback') }}
               </p>
               <dl class="kv" style="margin-top: 14px">
-                <dt>统计窗口</dt>
+                <dt>{{ t('rankings.statWindow') }}</dt>
                 <dd>{{ shortWindow(current.window_key) }}（{{ formatDate(current.window_start) }} → {{ formatDate(current.window_end) }}）</dd>
-                <dt>计算时间</dt>
+                <dt>{{ t('rankings.calculatedAt') }}</dt>
                 <dd>{{ formatDate(current.calculated_at, true) }}</dd>
-                <dt>算法版本</dt>
+                <dt>{{ t('rankings.algorithmVersion') }}</dt>
                 <dd>{{ current.methodology_version }}</dd>
-                <dt>实体类型</dt>
+                <dt>{{ t('rankings.entityType') }}</dt>
                 <dd>{{ current.entity_type }}</dd>
               </dl>
-              <h3 style="font-size: 12.5px; margin: 16px 0 6px">权重</h3>
+              <h3 style="font-size: 12.5px; margin: 16px 0 6px">{{ t('rankings.weights') }}</h3>
               <ul style="margin: 0; padding-left: 16px; font-size: 12px; color: var(--muted); display: grid; gap: 4px">
                 <li v-for="(weight, key) in current.weights" :key="key">{{ key }} · {{ Math.round(Number(weight) * 100) }}%</li>
               </ul>
               <p style="font-size: 11.5px; color: var(--muted-dim); margin-top: 14px">
-                每项指标先在同一候选集内计算百分位（长尾指标取 log1p），再加权；缺失指标从权重中剔除后重新归一化，不当作 0 分。
+                {{ t('rankings.weightNote') }}
               </p>
             </div>
           </div>
           <div class="panel" style="margin-top: var(--gap)">
-            <div class="panel-head"><h2 class="panel-title">口径提示</h2></div>
+            <div class="panel-head"><h2 class="panel-title">{{ t('rankings.tipsTitle') }}</h2></div>
             <div class="panel-body" style="font-size: 12.5px; color: var(--muted); display: grid; gap: 8px">
-              <p>Agent 榜单为社区关注度，不是能力评测。</p>
-              <p>模型榜单不跨 benchmark 混合；SWE-bench 结果请在模型详情页查看，并注意 agent 配置版本。</p>
-              <p>Star 增量来自本平台快照差值或来源页面自报数值。</p>
+              <p>{{ t('rankings.tipAgent') }}</p>
+              <p>{{ t('rankings.tipModel') }}</p>
+              <p>{{ t('rankings.tipStars') }}</p>
             </div>
           </div>
         </div>

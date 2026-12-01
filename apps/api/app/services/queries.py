@@ -709,9 +709,11 @@ def overview(db: Session) -> OverviewOut:
         .scalars()
         .all()
     )
+    # Six rows, not four: the timeline column next to it wraps to two lines per
+    # entry, so four rows left a visible blank block under this panel.
     newest = (
         db.execute(
-            select(Project).where(*PUBLISHED_PROJECT).order_by(Project.first_seen_at.desc(), Project.stars.desc()).limit(4)
+            select(Project).where(*PUBLISHED_PROJECT).order_by(Project.first_seen_at.desc(), Project.stars.desc()).limit(6)
         )
         .scalars()
         .all()

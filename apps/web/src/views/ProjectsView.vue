@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRefreshOnVisible } from '@/composables/useRefreshOnVisible'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { Category, ProjectCardData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
 import { topicName } from '@/utils/topics'
+import { t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,13 +27,13 @@ const category = computed(() => String(route.query.category ?? ''))
 const language = computed(() => String(route.query.language ?? ''))
 
 const sorts = [
-  { key: 'heat', label: '热度' },
-  { key: 'growth_24h', label: '24h 增长' },
-  { key: 'growth_7d', label: '7d 增长' },
-  { key: 'growth_30d', label: '30d 增长' },
-  { key: 'stars', label: 'Star 总量' },
-  { key: 'new', label: '最近发现' },
-  { key: 'updated', label: '最近更新' },
+  { key: 'heat', labelKey: 'projects.sortHeat' },
+  { key: 'growth_24h', labelKey: 'projects.sortGrowth24' },
+  { key: 'growth_7d', labelKey: 'projects.sortGrowth7' },
+  { key: 'growth_30d', labelKey: 'projects.sortGrowth30' },
+  { key: 'stars', labelKey: 'projects.sortStars' },
+  { key: 'new', labelKey: 'projects.sortNew' },
+  { key: 'updated', labelKey: 'projects.sortUpdated' },
 ]
 
 const topicOptions = ref<{ key: string; name_zh: string }[]>([])
@@ -65,7 +67,7 @@ async function load() {
     projects.value = res.data
     total.value = res.meta.total ?? res.data.length
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : '加载项目列表失败'
+    error.value = err instanceof ApiError ? err.message : t('projects.loadFailed')
   } finally {
     loading.value = false
   }
@@ -89,6 +91,8 @@ watch(
 )
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+
+useRefreshOnVisible(load)
 
 onMounted(async () => {
   await load()
@@ -129,34 +133,34 @@ function addToCompare(slug: string) {
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">GitHub 项目库</h1>
+        <h1 class="page-title">{{ t('projects.title') }}</h1>
         <p class="page-sub">
-          共 {{ total }} 个已发布项目 · 指标来自 GitHub 公开接口与本平台快照，Star 不代表项目质量
+          {{ t('projects.countPrefix') }} {{ total }} {{ t('projects.countSuffix') }}
           <template v-if="topic">
-            · 当前主题：<RouterLink class="inline-link" :to="`/topics/${topic}`">{{ topicName(topic) }}</RouterLink>
-            <button type="button" class="chip" style="margin-left: 6px" @click="updateQuery({ topic: null })">清除</button>
+            · {{ t('projects.currentTopic') }}<RouterLink class="inline-link" :to="`/topics/${topic}`">{{ topicName(topic) }}</RouterLink>
+            <button type="button" class="chip" style="margin-left: 6px" @click="updateQuery({ topic: null })">{{ t('projects.clear') }}</button>
           </template>
         </p>
       </div>
-      <RouterLink class="btn btn-ghost btn-sm" to="/rankings">查看排行榜</RouterLink>
+      <RouterLink class="btn btn-ghost btn-sm" to="/rankings">{{ t('common.viewRankings') }}</RouterLink>
     </header>
 
     <div class="panel">
       <div class="toolbar">
-        <input v-model="searchTerm" class="input" type="search" placeholder="搜索名称、描述或标签" style="flex: 1; min-width: 180px" />
-        <select class="select" :value="category" aria-label="分类筛选" @change="updateQuery({ category: ($event.target as HTMLSelectElement).value || null })">
-          <option value="">全部分类</option>
+        <input v-model="searchTerm" class="input" type="search" :placeholder="t('projects.searchPlaceholder')" style="flex: 1; min-width: 180px" />
+        <select class="select" :value="category" :aria-label="t('projects.categoryFilter')" @change="updateQuery({ category: ($event.target as HTMLSelectElement).value || null })">
+          <option value="">{{ t('common.allCategories') }}</option>
           <option v-for="c in categoriesWithProjects" :key="c.key" :value="c.key">{{ c.name_zh }}（{{ c.count }}）</option>
         </select>
-        <select class="select" :value="language" aria-label="语言筛选" @change="updateQuery({ language: ($event.target as HTMLSelectElement).value || null })">
-          <option value="">全部语言</option>
+        <select class="select" :value="language" :aria-label="t('projects.languageFilter')" @change="updateQuery({ language: ($event.target as HTMLSelectElement).value || null })">
+          <option value="">{{ t('common.allLanguages') }}</option>
           <option v-for="l in languageOptions" :key="l.key" :value="l.key">{{ l.name }}（{{ l.count }}）</option>
         </select>
-        <select class="select" :value="topic" aria-label="主题筛选" @change="updateQuery({ topic: ($event.target as HTMLSelectElement).value || null })">
-          <option value="">全部主题</option>
+        <select class="select" :value="topic" :aria-label="t('projects.topicFilter')" @change="updateQuery({ topic: ($event.target as HTMLSelectElement).value || null })">
+          <option value="">{{ t('common.allTopics') }}</option>
           <option v-for="t in topicOptions" :key="t.key" :value="t.key">{{ t.name_zh }}</option>
         </select>
-        <div class="tabs" style="margin-left: auto" role="group" aria-label="排序">
+        <div class="tabs" style="margin-left: auto" role="group" :aria-label="t('common.sort')">
           <button
             v-for="item in sorts"
             :key="item.key"
@@ -164,7 +168,7 @@ function addToCompare(slug: string) {
             :class="{ active: sort === item.key }"
             @click="updateQuery({ sort: item.key })"
           >
-            {{ item.label }}
+            {{ t(item.labelKey) }}
           </button>
         </div>
       </div>
@@ -175,8 +179,8 @@ function addToCompare(slug: string) {
         <DataState
           v-else-if="!projects.length"
           state="empty"
-          title="没有符合条件的项目"
-          message="调整搜索或筛选条件，或等待采集任务写入新数据。"
+          :title="t('projects.emptyTitle')"
+          :message="t('projects.emptyMessage')"
         />
         <div v-else class="card-grid">
           <ProjectCard
@@ -190,16 +194,16 @@ function addToCompare(slug: string) {
       </div>
 
       <div v-if="!loading && !error && total > pageSize" class="toolbar" style="border-top: 1px solid var(--border); border-bottom: 0">
-        <span style="color: var(--muted); font-size: 12.5px">第 {{ page }} / {{ totalPages }} 页</span>
+        <span style="color: var(--muted); font-size: 12.5px">{{ t('common.page') }} {{ page }} / {{ totalPages }}{{ t('common.pageSuffix') }}</span>
         <div style="margin-left: auto; display: flex; gap: 8px">
-          <button class="btn btn-ghost btn-sm" :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
-          <button class="btn btn-ghost btn-sm" :disabled="page >= totalPages" @click="changePage(page + 1)">下一页</button>
+          <button class="btn btn-ghost btn-sm" :disabled="page <= 1" @click="changePage(page - 1)">{{ t('common.prev') }}</button>
+          <button class="btn btn-ghost btn-sm" :disabled="page >= totalPages" @click="changePage(page + 1)">{{ t('common.next') }}</button>
         </div>
       </div>
     </div>
 
     <p class="chart-note" style="padding-top: 14px">
-      排序口径：热度 = 24h Star 增量优先，其次 Star 总量；增长榜仅使用本平台快照差值或来源页面自报增量，缺失时不会补造数值。
+      {{ t('projects.sortNote') }}
     </p>
   </div>
 </template>

@@ -1,28 +1,39 @@
-/** Site topic keys -> Chinese labels. Mirrors the backend SITE_TOPICS taxonomy. */
-export const topicLabels: Record<string, string> = {
-  ai: 'AI 工具',
-  'agent-rag': 'Agent/RAG',
-  'developer-tools': '开发工具',
-  mobile: '移动端',
-  'self-hosted': '自托管',
-  'data-engineering': '数据工程',
-  frontend: '前端',
-  security: '安全',
-  backend: '后端',
-  testing: '测试/质量',
-  ops: '运维',
-  database: '数据库',
-  docs: '文档/知识库',
-  'design-ui': '设计/UI',
-  multimedia: '多媒体',
-  'system-runtime': '系统/Runtime',
+/** Site topic keys -> message keys. Mirrors the backend SITE_TOPICS taxonomy. */
+import { t } from '@/utils/i18n'
+
+export const topicKeys: Record<string, string> = {
+  ai: 'topic.ai',
+  'agent-rag': 'topic.agent-rag',
+  'developer-tools': 'topic.developer-tools',
+  mobile: 'topic.mobile',
+  'self-hosted': 'topic.self-hosted',
+  'data-engineering': 'topic.data-engineering',
+  frontend: 'topic.frontend',
+  security: 'topic.security',
+  backend: 'topic.backend',
+  testing: 'topic.testing',
+  ops: 'topic.ops',
+  database: 'topic.database',
+  docs: 'topic.docs',
+  'design-ui': 'topic.design-ui',
+  multimedia: 'topic.multimedia',
+  'system-runtime': 'topic.system-runtime',
 }
 
-export function topicLabel(keys: string[] | null | undefined, fallback = '开发工具'): string {
+export function topicLabel(keys: string[] | null | undefined, fallback = 'topic.developer-tools'): string {
   const key = (keys ?? [])[0]
-  return key ? (topicLabels[key] ?? key) : fallback
+  return key ? (topicKeys[key] ? t(topicKeys[key]) : key) : t(fallback)
 }
 
 export function topicName(key: string): string {
-  return topicLabels[key] ?? key
+  const messageKey = topicKeys[key]
+  return messageKey ? t(messageKey) : key
+}
+
+export function topicDescription(key: string, fallback: string | null | undefined): string {
+  const k = topicKeys[key]
+  if (!k) return fallback ?? ''
+  const messageKey = `topicDesc.${key}`
+  const text = t(messageKey)
+  return text === messageKey ? (fallback ?? '') : text
 }

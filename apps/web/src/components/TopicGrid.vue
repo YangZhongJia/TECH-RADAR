@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import type { Topic } from '@/types/api'
+import { t } from '@/utils/i18n'
+import { topicDescription, topicName } from '@/utils/topics'
 
 withDefaults(defineProps<{ topics: Topic[]; dense?: boolean }>(), { dense: false })
 
@@ -51,14 +53,14 @@ const topicIcons: Record<string, string> = {
             <g v-else><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></g>
           </svg>
         </span>
-        <span class="topic-tile-name">{{ topic.name_zh }}</span>
+        <span class="topic-tile-name">{{ topicName(topic.key) }}</span>
         <span class="topic-tile-count">
           <span class="rank-metric" :class="{ zero: topic.count === 0 }">{{ topic.count }}</span>
-          <span class="topic-tile-unit">项目</span>
+          <span class="topic-tile-unit">{{ t('grid.projectsUnit') }}</span>
         </span>
       </div>
-      <p class="topic-tile-desc">{{ topic.description || '暂无描述' }}</p>
-      <span class="topic-tile-key">查看项目 →</span>
+      <p class="topic-tile-desc">{{ topicDescription(topic.key, topic.description) || t('grid.noDescription') }}</p>
+      <span class="topic-tile-key">{{ t('grid.viewProjects') }}</span>
     </RouterLink>
   </div>
 </template>

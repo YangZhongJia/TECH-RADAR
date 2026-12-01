@@ -356,3 +356,25 @@ export interface AdminOverviewData {
   sources_degraded: number
   last_success_at: string | null
 }
+
+export interface AnalyticsDay {
+  view_date: string
+  visitors: number
+  views: number
+}
+
+export interface AnalyticsPath {
+  path: string
+  visitors: number
+  views: number
+}
+
+export interface AdminAnalyticsData {
+  today_visitors: number
+  today_views: number
+  yesterday_visitors: number
+  last7_visitors: number
+  last30_visitors: number
+  days: AnalyticsDay[]
+  top_paths: AnalyticsPath[]
+}

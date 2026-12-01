@@ -1,5 +1,7 @@
+import { watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { adminApi, setCsrfToken } from '@/api/client'
+import { localeSignal, t } from '@/utils/i18n'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -33,6 +35,7 @@ const router = createRouter({
       { path: 'review', name: 'admin-review', component: () => import('@/views/admin/AdminReview.vue') },
       { path: 'sources', name: 'admin-sources', component: () => import('@/views/admin/AdminSources.vue') },
       { path: 'tasks', name: 'admin-tasks', component: () => import('@/views/admin/AdminTasks.vue') },
+      { path: 'analytics', name: 'admin-analytics', component: () => import('@/views/admin/AdminAnalytics.vue') },
       { path: 'reports', name: 'admin-reports', component: () => import('@/views/admin/AdminReports.vue') },
     ] },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
@@ -51,29 +54,54 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
-  const titles: Record<string, string> = {
-    home: '首页',
-    daily: '每日情报',
-    'daily-detail': '每日情报',
-    projects: 'GitHub 项目',
-    'project-detail': '项目详情',
-    rankings: '排行榜',
-    agents: 'AI Agent',
-    'agent-detail': 'Agent 详情',
-    models: '大模型',
-    'model-detail': '模型详情',
-    'intelligence-detail': '情报详情',
-    topics: '主题榜',
-    'topic-detail': '主题榜',
-    compare: '项目对比',
-    search: '全站搜索',
-    methodology: '算法与数据口径',
-    about: '关于与数据说明',
-    submit: '提交开源项目',
-    admin: '管理后台',
+  // One ping per public page render. Fire-and-forget: analytics must never delay
+  // or break navigation, and the server dedupes by visitor per day.
+  if (!String(to.path).startsWith('/admin')) {
+    try {
+      void fetch('/api/v1/pageviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: to.path }),
+        keepalive: true,
+      }).catch(() => {})
+    } catch {
+      // Ignore: a blocked request must not affect the page.
+    }
   }
-  const label = titles[String(to.name ?? '')] ?? ''
-  document.title = label ? `${label} · TECH RADAR` : 'TECH RADAR'
+
+  applyTitle(String(to.name ?? ''))
 })
+
+// The document title is a translated string, so it has to follow the switcher.
+function applyTitle(name: string): void {
+  const key = titleKeys[name]
+  const label = key ? t(key) : ''
+  document.title = label ? `${label} · TECH RADAR` : 'TECH RADAR'
+}
+
+watch(localeSignal, () => applyTitle(String(router.currentRoute.value.name ?? '')))
+
+const titleKeys: Record<string, string> = {
+  home: 'title.home',
+  daily: 'title.daily',
+  'daily-detail': 'title.dailyDetail',
+  projects: 'title.projects',
+  'project-detail': 'title.projectDetail',
+  rankings: 'title.rankings',
+  agents: 'title.agents',
+  'agent-detail': 'title.agentDetail',
+  models: 'title.models',
+  'model-detail': 'title.modelDetail',
+  'intelligence-detail': 'title.intelligenceDetail',
+  topics: 'title.topics',
+  'topic-detail': 'title.topicDetail',
+  compare: 'title.compare',
+  search: 'title.search',
+  methodology: 'title.methodology',
+  about: 'title.about',
+  submit: 'title.submit',
+  admin: 'title.admin',
+  'admin-analytics': 'title.adminAnalytics',
+}
 
 export default router

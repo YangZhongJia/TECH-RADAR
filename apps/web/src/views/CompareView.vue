@@ -6,6 +6,7 @@ import type { ProjectCardData, ProjectDetailData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import { categoryName, formatCompact, formatDate, formatDelta, formatNumber } from '@/utils/format'
 import { topicName } from '@/utils/topics'
+import { t } from '@/utils/i18n'
 
 const MAX_SELECTED = 4
 
@@ -115,7 +116,7 @@ async function loadPicker() {
     const res = await api.projects({ page_size: 100, sort: 'stars' })
     pickerProjects.value = res.data
   } catch (err) {
-    pickerError.value = err instanceof ApiError ? err.message : '加载项目列表失败'
+    pickerError.value = err instanceof ApiError ? err.message : t('projects.loadFailed')
   } finally {
     pickerLoading.value = false
   }
@@ -152,7 +153,7 @@ async function loadCompare() {
   } catch (err) {
     if (token !== compareSeq) return
     compared.value = []
-    compareError.value = err instanceof ApiError ? err.message : '加载对比数据失败'
+    compareError.value = err instanceof ApiError ? err.message : t('compare.loadCompareFailed')
   } finally {
     if (token === compareSeq) compareLoading.value = false
   }
@@ -166,18 +167,18 @@ onMounted(loadPicker)
   <div class="page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">项目对比</h1>
-        <p class="page-sub">并排查看最多 4 个已收录 GitHub 项目的关键指标、增长与收录信息。</p>
+        <h1 class="page-title">{{ t('compare.title') }}</h1>
+        <p class="page-sub">{{ t('compare.subtitle') }}</p>
       </div>
       <RouterLink class="btn btn-ghost btn-sm" to="/projects" style="flex-shrink: 0; white-space: nowrap">
-        返回项目库
+        {{ t('compare.backToProjects') }}
       </RouterLink>
     </header>
 
     <section class="panel">
       <div class="panel-head">
-        <h2 class="panel-title">选择项目</h2>
-        <span class="panel-more">{{ selected.length }} / {{ MAX_SELECTED }} 已选</span>
+        <h2 class="panel-title">{{ t('compare.selectProjects') }}</h2>
+        <span class="panel-more">{{ selected.length }} / {{ MAX_SELECTED }} {{ t('compare.selected') }}</span>
       </div>
       <div class="panel-body">
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px">
@@ -185,11 +186,11 @@ onMounted(loadPicker)
             v-model="pickerQuery"
             class="input"
             type="search"
-            placeholder="搜索名称、作者或主题"
+            :placeholder="t('compare.searchPlaceholder')"
             style="flex: 1; min-width: 200px"
           />
           <span style="color: var(--muted); font-size: 12.5px">
-            {{ isFull ? '已选满 4 个，先移除再添加' : '点击项目加入对比，最多 4 个' }}
+            {{ isFull ? t('compare.fullHint') : t('compare.pickHint') }}
           </span>
         </div>
 
@@ -200,7 +201,7 @@ onMounted(loadPicker)
             type="button"
             class="chip accent"
             style="cursor: pointer"
-            :title="`移除 ${labelFor(slug)}`"
+            :title="`${t('compare.remove')} ${labelFor(slug)}`"
             @click="remove(slug)"
           >
             {{ labelFor(slug) }} ×
@@ -212,8 +213,8 @@ onMounted(loadPicker)
         <DataState
           v-else-if="!filteredPicker.length"
           state="empty"
-          title="没有匹配的项目"
-          message="尝试更换关键词，或前往项目库浏览全部已发布项目。"
+          :title="t('compare.emptyPickerTitle')"
+          :message="t('compare.emptyPickerMessage')"
         />
         <div v-else style="display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; overflow-y: auto">
           <button
@@ -236,27 +237,25 @@ onMounted(loadPicker)
         </div>
 
         <p class="chart-note" style="padding: 10px 0 0">
-          候选列表按 Star 总量取前 100 个已发布项目，不代表质量排序；当前显示 {{ visiblePicker.length }} 个<span
-            v-if="filteredPicker.length > visiblePicker.length"
-          >，输入关键词可继续筛选</span>。
+          {{ t('compare.pickerNotePre') }} {{ visiblePicker.length }}{{ t('compare.pickerNotePost') }}
         </p>
       </div>
     </section>
 
     <section class="panel" style="margin-top: var(--gap)">
       <div class="panel-head">
-        <h2 class="panel-title">对比表</h2>
-        <span class="panel-more">指标来自平台已收录的 GitHub 公开数据</span>
+        <h2 class="panel-title">{{ t('compare.tableTitle') }}</h2>
+        <span class="panel-more">{{ t('compare.tableNote') }}</span>
       </div>
       <div class="panel-body">
         <template v-if="selected.length < 2">
           <DataState
             state="empty"
-            title="至少选择 2 个项目"
-            message="在上方搜索并加入项目后，这里会并排展示来自接口的真实指标。"
+            :title="t('compare.needTwoTitle')"
+            :message="t('compare.needTwoMessage')"
           />
           <div style="text-align: center; padding-bottom: 14px">
-            <RouterLink class="btn btn-ghost btn-sm" to="/projects">去项目库挑选</RouterLink>
+            <RouterLink class="btn btn-ghost btn-sm" to="/projects">{{ t('compare.goPick') }}</RouterLink>
           </div>
         </template>
         <DataState v-else-if="compareLoading" state="loading" />
@@ -264,8 +263,8 @@ onMounted(loadPicker)
         <DataState
           v-else-if="compared.length < 2"
           state="empty"
-          title="可对比的项目不足"
-          message="链接中的部分项目可能已下架或不存在，请在上方重新选择。"
+          :title="t('compare.insufficientTitle')"
+          :message="t('compare.insufficientMessage')"
         />
         <div v-else class="table-wrap">
           <table
@@ -278,7 +277,7 @@ onMounted(loadPicker)
             </colgroup>
             <thead>
               <tr>
-                <th scope="col" style="min-width: 96px">对比项</th>
+                <th scope="col" style="min-width: 96px">{{ t('compare.colItem') }}</th>
                 <th v-for="project in compared" :key="project.slug" scope="col" style="min-width: 168px">
                   <RouterLink :to="`/projects/${project.slug}`" class="inline-link" style="font-size: 13.5px">
                     {{ project.name }}
@@ -289,17 +288,17 @@ onMounted(loadPicker)
             </thead>
             <tbody>
               <tr>
-                <th scope="row">中文简介</th>
+                <th scope="row">{{ t('compare.rowSummary') }}</th>
                 <td v-for="project in compared" :key="project.slug">
-                  {{ project.one_liner_zh || project.description_zh || '来源未提供项目简介' }}
+                  {{ project.one_liner_zh || project.description_zh || t('card.noSummary') }}
                 </td>
               </tr>
               <tr>
-                <th scope="row">分类</th>
+                <th scope="row">{{ t('compare.rowCategory') }}</th>
                 <td v-for="project in compared" :key="project.slug">{{ categoryName(project.category_key) }}</td>
               </tr>
               <tr>
-                <th scope="row">站点主题</th>
+                <th scope="row">{{ t('compare.rowTopics') }}</th>
                 <td v-for="project in compared" :key="project.slug">
                   <template v-if="project.site_topics.length">
                     <span
@@ -315,11 +314,11 @@ onMounted(loadPicker)
                 </td>
               </tr>
               <tr>
-                <th scope="row">语言</th>
+                <th scope="row">{{ t('compare.rowLanguage') }}</th>
                 <td v-for="project in compared" :key="project.slug">{{ project.primary_language || '—' }}</td>
               </tr>
               <tr>
-                <th scope="row">许可证</th>
+                <th scope="row">{{ t('compare.rowLicense') }}</th>
                 <td v-for="project in compared" :key="project.slug">{{ project.license_spdx || '—' }}</td>
               </tr>
               <tr>
@@ -335,7 +334,7 @@ onMounted(loadPicker)
                 <td v-for="project in compared" :key="project.slug" class="num">{{ openIssues(project) }}</td>
               </tr>
               <tr>
-                <th scope="row">24h 增长</th>
+                <th scope="row">{{ t('compare.rowGrowth24') }}</th>
                 <td
                   v-for="project in compared"
                   :key="project.slug"
@@ -346,7 +345,7 @@ onMounted(loadPicker)
                 </td>
               </tr>
               <tr>
-                <th scope="row">7d 增长</th>
+                <th scope="row">{{ t('compare.rowGrowth7') }}</th>
                 <td
                   v-for="project in compared"
                   :key="project.slug"
@@ -357,7 +356,7 @@ onMounted(loadPicker)
                 </td>
               </tr>
               <tr>
-                <th scope="row">30d 增长</th>
+                <th scope="row">{{ t('compare.rowGrowth30') }}</th>
                 <td
                   v-for="project in compared"
                   :key="project.slug"
@@ -368,15 +367,15 @@ onMounted(loadPicker)
                 </td>
               </tr>
               <tr>
-                <th scope="row">最近推送</th>
+                <th scope="row">{{ t('compare.rowPushed') }}</th>
                 <td v-for="project in compared" :key="project.slug">{{ formatDate(project.pushed_at) }}</td>
               </tr>
               <tr>
-                <th scope="row">首次收录</th>
+                <th scope="row">{{ t('compare.rowFirstSeen') }}</th>
                 <td v-for="project in compared" :key="project.slug">{{ firstSeen(project) }}</td>
               </tr>
               <tr>
-                <th scope="row">链接</th>
+                <th scope="row">{{ t('compare.rowLinks') }}</th>
                 <td v-for="project in compared" :key="project.slug">
                   <a
                     :href="project.repository_url"
@@ -384,11 +383,11 @@ onMounted(loadPicker)
                     rel="noopener noreferrer"
                     class="inline-link"
                   >
-                    GitHub 仓库
+                    {{ t('compare.linkRepo') }}
                   </a>
                   <template v-if="project.homepage_url">
                     <span style="color: var(--muted-dim)"> · </span>
-                    <a :href="project.homepage_url" target="_blank" rel="noopener noreferrer" class="inline-link">官网</a>
+                    <a :href="project.homepage_url" target="_blank" rel="noopener noreferrer" class="inline-link">{{ t('compare.linkHomepage') }}</a>
                   </template>
                 </td>
               </tr>
@@ -399,8 +398,7 @@ onMounted(loadPicker)
     </section>
 
     <p class="chart-note" style="padding: 14px 0 0">
-      对比表仅用于快速阅读，所有字段来自平台已收录的 GitHub 公开数据，缺失时以 — 表示；Star
-      数量不代表项目质量，请结合简介、许可证与维护状态判断。
+      {{ t('compare.footer') }}
     </p>
   </div>
 </template>

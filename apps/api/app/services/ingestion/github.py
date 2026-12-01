@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -10,17 +11,26 @@ from app.services.ingestion.base import FetchBatch, SourceAdapter
 from app.services.normalization import classify
 
 TRENDING_URL = "https://github.com/trending"
+# Topic spread across the site's own categories, so every section of the product
+# gets real projects rather than only the AI corner of GitHub.
 SEARCH_TOPICS = [
     "ai-agent",
     "llm",
     "mcp",
+    "rag",
     "testing",
     "automation",
     "developer-tools",
     "security",
     "developer-experience",
+    "cli",
+    "self-hosted",
+    "observability",
+    "database",
+    "frontend",
+    "data-engineering",
+    "devops",
 ]
-SEARCH_LANGUAGES = ["python", "typescript", "rust", "go"]
 
 
 class GitHubAdapter(SourceAdapter):
@@ -76,11 +86,14 @@ class GitHubAdapter(SourceAdapter):
 
             seen = {row["full_name"] for row in trending}
             search_items: list[dict[str, Any]] = []
-            for topic in SEARCH_TOPICS[:4]:
+            # Unauthenticated search allows 10 requests/minute, 30/hour. Eight topics
+            # at 30 results each is ~240 candidates per run without tripping it, and
+            # the topic spread keeps the catalogue from collapsing into one domain.
+            for topic in SEARCH_TOPICS:
                 response = await self._get(
                     client,
                     "https://api.github.com/search/repositories",
-                    params={"q": f"topic:{topic} stars:>800 pushed:>2025-01-01", "sort": "stars", "per_page": 15},
+                    params={"q": f"topic:{topic} stars:>300 pushed:>2025-01-01", "sort": "stars", "per_page": 30},
                 )
                 data = response.json()
                 for item in data.get("items", []):
@@ -88,9 +101,12 @@ class GitHubAdapter(SourceAdapter):
                         continue
                     search_items.append(_rest_item(item))
                     seen.add(item["full_name"])
-                if response.headers.get("x-ratelimit-remaining") in {"0", "1"}:
+                remaining = response.headers.get("x-ratelimit-remaining")
+                if remaining in {"0", "1"}:
                     notes.append("GitHub 搜索配额接近上限，本轮提前结束")
                     break
+                # Search has a separate, stricter bucket than the core API.
+                await asyncio.sleep(6)
 
         items = trending + search_items
         if not items:
