@@ -1,0 +1,392 @@
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import Text, cast, func, or_, select
+from sqlalchemy.orm import Session
+
+from app.db.models import Agent, AIModel, Project, RankingDefinition
+from app.db.session import get_db
+from app.schemas.public import (
+    DailyReportOut,
+    Envelope,
+    IntelligenceDetail,
+    Meta,
+    MetricSeries,
+    ModelDetail,
+    SearchResults,
+)
+from app.services import queries
+
+router = APIRouter()
+
+
+def envelope(request: Request, data: Any, *, page: int | None = None, page_size: int | None = None, total: int | None = None) -> Envelope:
+    return Envelope(
+        data=data,
+        meta=Meta(
+            request_id=getattr(request.state, "request_id", ""),
+            timestamp=datetime.now(UTC),
+            page=page,
+            page_size=page_size,
+            total=total,
+        ),
+    )
+
+
+@router.get("/home/overview")
+def home_overview(request: Request, db: Session = Depends(get_db)):
+    return envelope(request, queries.overview(db))
+
+
+@router.get("/projects")
+def list_projects(
+    request: Request,
+    db: Session = Depends(get_db),
+    q: str | None = Query(default=None, min_length=2, max_length=100),
+    category: str | None = Query(default=None, max_length=80),
+    language: str | None = Query(default=None, max_length=80),
+    topic: str | None = Query(default=None, max_length=60),
+    sort: Literal["heat", "growth_24h", "growth_7d", "growth_30d", "stars", "updated", "new"] = "heat",
+    new_only: bool = False,
+    page: int = Query(default=1, ge=1, le=500),
+    page_size: int = Query(default=20, ge=1, le=100),
+):
+    items, total = queries.list_projects(
+        db,
+        page=page,
+        page_size=page_size,
+        q=q,
+        category=category,
+        language=language,
+        topic=topic,
+        sort=sort,
+        new_only=new_only,
+    )
+    return envelope(request, items, page=page, page_size=page_size, total=total)
+
+
+@router.get("/projects/{slug}")
+def project_detail(slug: str, request: Request, db: Session = Depends(get_db)):
+    detail = queries.get_project(db, slug)
+    if detail is None:
+        from app.core.errors import AppError
+
+        raise AppError("NOT_FOUND", "项目不存在或尚未发布", status_code=404)
+    return envelope(request, detail)
+
+
+@router.get("/projects/{slug}/metrics")
+def project_metrics(slug: str, request: Request, range: Literal["7d", "30d", "90d"] = "30d", db: Session = Depends(get_db)):
+    series: MetricSeries | None = queries.project_metrics(db, slug, range)
+    if series is None:
+        from app.core.errors import AppError
+
+        raise AppError("NOT_FOUND", "项目不存在或尚未发布", status_code=404)
+    return envelope(request, series)
+
+
+@router.get("/rankings")
+def rankings(
+    request: Request,
+    type: str | None = Query(default=None, max_length=80),
+    db: Session = Depends(get_db),
+):
+    if type:
+        definition = db.execute(
+            select(RankingDefinition).where(RankingDefinition.key == type, RankingDefinition.enabled.is_(True))
+        ).scalar_one_or_none()
+        if definition is None:
+            from app.core.errors import AppError
+
+            raise AppError("NOT_FOUND", "榜单不存在", status_code=404)
+        return envelope(request, queries.ranking_out(db, definition))
+    out = []
+    for summary in queries.ranking_summaries(db):
+        definition = db.execute(select(RankingDefinition).where(RankingDefinition.key == summary.key)).scalar_one()
+        out.append(queries.ranking_out(db, definition))
+    return envelope(request, out)
+
+
+@router.get("/agents")
+def list_agents(
+    request: Request,
+    db: Session = Depends(get_db),
+    q: str | None = Query(default=None, max_length=100),
+    category: str | None = Query(default=None, max_length=80),
+    sort: Literal["heat", "stars", "name"] = "heat",
+    page: int = Query(default=1, ge=1, le=500),
+    page_size: int = Query(default=20, ge=1, le=100),
+):
+    stmt = select(Agent).where(Agent.status == "published")
+    if q:
+        needle = f"%{q}%"
+        stmt = stmt.where(or_(Agent.name.ilike(needle), Agent.description_zh.ilike(needle)))
+    if category:
+        stmt = stmt.where(Agent.category == category)
+    total = int(db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one())
+    order = {"heat": Agent.stars.desc(), "stars": Agent.stars.desc(), "name": Agent.name.asc()}[sort]
+    rows = db.execute(stmt.order_by(order).offset((page - 1) * page_size).limit(page_size)).scalars().all()
+    return envelope(request, [queries.agent_out(a) for a in rows], page=page, page_size=page_size, total=total)
+
+
+@router.get("/agents/{slug}")
+def agent_detail(slug: str, request: Request, db: Session = Depends(get_db)):
+    agent = db.execute(select(Agent).where(Agent.slug == slug, Agent.status == "published")).scalar_one_or_none()
+    if agent is None:
+        from app.core.errors import AppError
+
+        raise AppError("NOT_FOUND", "Agent 不存在", status_code=404)
+    return envelope(request, queries.agent_out(agent))
+
+
+@router.get("/models")
+def list_models(
+    request: Request,
+    db: Session = Depends(get_db),
+    q: str | None = Query(default=None, max_length=100),
+    provider: str | None = Query(default=None, max_length=120),
+    sort: Literal["heat", "likes", "downloads", "name"] = "likes",
+    page: int = Query(default=1, ge=1, le=500),
+    page_size: int = Query(default=20, ge=1, le=100),
+):
+    stmt = select(AIModel).where(AIModel.content_status == "published")
+    if q:
+        needle = f"%{q}%"
+        stmt = stmt.where(or_(AIModel.display_name.ilike(needle), AIModel.model_key.ilike(needle)))
+    if provider:
+        stmt = stmt.where(AIModel.provider == provider)
+    total = int(db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one())
+    order = {
+        "heat": AIModel.likes.desc().nullslast(),
+        "likes": AIModel.likes.desc().nullslast(),
+        "downloads": AIModel.downloads.desc().nullslast(),
+        "name": AIModel.display_name.asc(),
+    }[sort]
+    rows = db.execute(stmt.order_by(order).offset((page - 1) * page_size).limit(page_size)).scalars().all()
+    return envelope(request, [queries.model_out(m) for m in rows], page=page, page_size=page_size, total=total)
+
+
+@router.get("/models/{slug}")
+def model_detail(slug: str, request: Request, db: Session = Depends(get_db)):
+    detail: ModelDetail | None = queries.model_detail(db, slug)
+    if detail is None:
+        from app.core.errors import AppError
+
+        raise AppError("NOT_FOUND", "模型不存在", status_code=404)
+    return envelope(request, detail)
+
+
+@router.get("/intelligence")
+def intelligence_list(
+    request: Request,
+    db: Session = Depends(get_db),
+    category: str | None = Query(default=None, max_length=80),
+    item_type: str | None = Query(default=None, max_length=40),
+    date_filter: date | None = Query(default=None, alias="date"),
+    q: str | None = Query(default=None, max_length=100),
+    page: int = Query(default=1, ge=1, le=500),
+    page_size: int = Query(default=20, ge=1, le=100),
+):
+    rows, total = queries.published_intelligence(
+        db,
+        category=category,
+        item_type=item_type,
+        day=date_filter,
+        q=q,
+        limit=page_size,
+        offset=(page - 1) * page_size,
+    )
+    slugs = queries.entity_slugs(db, rows)
+    return envelope(
+        request,
+        [queries.intelligence_card(i, slugs.get(i.entity_id)) for i in rows],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.get("/intelligence/{slug}")
+def intelligence_detail(slug: str, request: Request, db: Session = Depends(get_db)):
+    detail: IntelligenceDetail | None = queries.intelligence_detail(db, slug)
+    if detail is None:
+        from app.core.errors import AppError
+
+        raise AppError("NOT_FOUND", "情报不存在或尚未发布", status_code=404)
+    return envelope(request, detail)
+
+
+@router.get("/daily")
+def daily_list(request: Request, db: Session = Depends(get_db)):
+    return envelope(request, queries.daily_report_list(db))
+
+
+@router.get("/daily/{report_date}")
+def daily_detail(report_date: date, request: Request, db: Session = Depends(get_db)):
+    report: DailyReportOut | None = queries.daily_report(db, report_date)
+    if report is None:
+        from app.core.errors import AppError
+
+        raise AppError("NOT_FOUND", "该日期暂无已发布日报", status_code=404)
+    return envelope(request, report)
+
+
+@router.get("/daily-latest")
+def daily_latest(request: Request, db: Session = Depends(get_db)):
+    report: DailyReportOut | None = queries.daily_report(db, None)
+    if report is None:
+        from app.core.errors import AppError
+
+        raise AppError("NOT_FOUND", "暂无已发布日报", status_code=404)
+    return envelope(request, report)
+
+
+@router.get("/languages")
+def language_facets(request: Request, db: Session = Depends(get_db)):
+    """Languages actually present in published projects, with counts (no invented values)."""
+    rows = db.execute(
+        select(Project.primary_language, func.count())
+        .where(*queries.PUBLISHED_PROJECT, Project.primary_language.is_not(None))
+        .group_by(Project.primary_language)
+        .order_by(func.count().desc())
+    ).all()
+    return envelope(
+        request,
+        [{"key": language, "name": language, "count": int(count)} for language, count in rows],
+    )
+
+
+@router.get("/topics")
+def topic_list(request: Request, db: Session = Depends(get_db)):
+    return envelope(request, queries.topics(db))
+
+
+@router.get("/topics/{key}")
+def topic_detail(
+    key: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    limit: int = Query(default=6, ge=1, le=20),
+):
+    from app.core.errors import AppError
+    from app.services.normalization import TOPIC_DESCRIPTIONS, TOPIC_LABELS
+
+    if key not in TOPIC_LABELS:
+        raise AppError("NOT_FOUND", "主题不存在", status_code=404)
+    count = int(
+        db.execute(
+            select(func.count())
+            .select_from(Project)
+            .where(*queries.PUBLISHED_PROJECT, cast(Project.site_topics, Text).ilike(f'%"{key}"%'))
+        ).scalar_one()
+    )
+    return envelope(
+        request,
+        {
+            "key": key,
+            "name_zh": TOPIC_LABELS[key],
+            "description": TOPIC_DESCRIPTIONS[key],
+            "count": count,
+            "top_projects": [p.model_dump() for p in queries.topic_showcase(db, key, limit)],
+        },
+    )
+
+
+@router.get("/compare")
+def compare(
+    request: Request,
+    repos: str = Query(min_length=1, max_length=400),
+    db: Session = Depends(get_db),
+):
+    slugs = [part.strip() for part in repos.split(",") if part.strip()]
+    if not slugs:
+        from app.core.errors import AppError
+
+        raise AppError("VALIDATION_ERROR", "请至少选择一个项目", status_code=422)
+    return envelope(request, queries.compare_projects(db, slugs))
+
+
+@router.get("/benchmarks/{key}/leaderboard")
+def benchmark_leaderboard(key: str, request: Request, db: Session = Depends(get_db)):
+    data = queries.benchmark_leaderboard(db, key)
+    if data is None:
+        from app.core.errors import AppError
+
+        raise AppError("NOT_FOUND", "该评测榜不存在", status_code=404)
+    return envelope(request, data)
+
+
+@router.get("/stats/trends")
+def stats_trends(request: Request, range: Literal["24h", "7d", "30d"] = "24h", db: Session = Depends(get_db)):
+    return envelope(request, queries.trend_series(db, range))
+
+
+@router.get("/categories")
+def category_list(request: Request, db: Session = Depends(get_db)):
+    return envelope(request, queries.categories(db))
+
+
+@router.get("/search")
+def search(
+    request: Request,
+    db: Session = Depends(get_db),
+    q: str = Query(min_length=2, max_length=100),
+    limit: int = Query(default=5, ge=1, le=20),
+):
+    needle = f"%{q}%"
+    projects = (
+        db.execute(
+            select(Project)
+            .where(
+                *queries.PUBLISHED_PROJECT,
+                or_(
+                    Project.name.ilike(needle),
+                    Project.full_name.ilike(needle),
+                    Project.description_original.ilike(needle),
+                    Project.one_liner_zh.ilike(needle),
+                ),
+            )
+            .order_by(Project.stars.desc())
+            .limit(limit)
+        )
+        .scalars()
+        .all()
+    )
+    items, _ = queries.published_intelligence(db, q=q, limit=limit)
+    agents = (
+        db.execute(
+            select(Agent)
+            .where(
+                Agent.status == "published",
+                or_(Agent.name.ilike(needle), Agent.one_liner_zh.ilike(needle)),
+            )
+            .limit(limit)
+        )
+        .scalars()
+        .all()
+    )
+    models = (
+        db.execute(
+            select(AIModel)
+            .where(
+                AIModel.content_status == "published",
+                or_(AIModel.display_name.ilike(needle), AIModel.description_zh.ilike(needle)),
+            )
+            .limit(limit)
+        )
+        .scalars()
+        .all()
+    )
+    slugs = queries.entity_slugs(db, items)
+    return envelope(
+        request,
+        SearchResults(
+            projects=[queries.project_card(p) for p in projects],
+            intelligence=[queries.intelligence_card(i, slugs.get(i.entity_id)) for i in items],
+            agents=[queries.agent_out(a) for a in agents],
+            models=[queries.model_out(m) for m in models],
+        ),
+    )

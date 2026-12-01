@@ -1,0 +1,193 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import SearchDialog from '@/components/SearchDialog.vue'
+import { applyTheme, readTheme, type Theme } from '@/utils/theme'
+
+const route = useRoute()
+const navOpen = ref(false)
+const searchOpen = ref(false)
+const theme = ref<Theme>('dark')
+
+const nav = [
+  { to: '/', label: '首页', icon: 'home' },
+  { to: '/daily', label: '每日情报', icon: 'newspaper' },
+  { to: '/rankings', label: '排行榜', icon: 'trophy' },
+  { to: '/topics', label: '主题榜', icon: 'grid' },
+  { to: '/projects', label: 'GitHub 项目', icon: 'github' },
+  { to: '/agents', label: 'AI Agent', icon: 'bot' },
+  { to: '/models', label: '大模型', icon: 'chip' },
+  { to: '/projects?category=developer_tools', label: '开发与测试', icon: 'wrench', match: 'developer_tools' },
+  { to: '/projects?category=product_design', label: '产品设计', icon: 'pen', match: 'product_design' },
+  { to: '/compare', label: '项目对比', icon: 'columns' },
+  { to: '/methodology', label: '算法与口径', icon: 'info' },
+]
+
+const today = computed(() =>
+  new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+  }).format(new Date()),
+)
+
+function isActive(item: { to: string; match?: string }) {
+  const [path, query] = item.to.split('?')
+  if (path !== route.path) return false
+  if (!query) {
+    // A plain path only wins when no category filter is active on the same path.
+    return !(path === '/projects' && route.query.category)
+  }
+  const category = new URLSearchParams(query).get('category')
+  return route.query.category === category
+}
+
+function onKey(event: KeyboardEvent) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    searchOpen.value = true
+  }
+}
+
+function toggleTheme() {
+  theme.value = theme.value === 'dark' ? 'light' : 'dark'
+  applyTheme(theme.value)
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  theme.value = readTheme()
+})
+</script>
+
+<template>
+  <div class="shell">
+    <aside class="sidebar" :class="{ open: navOpen }" aria-label="主导航">
+      <RouterLink to="/" class="brand" @click="navOpen = false">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="9" stroke-opacity=".5" />
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 12l7-5" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="brand-name">TECH RADAR<span>技术情报</span></span>
+      </RouterLink>
+
+      <nav>
+        <RouterLink
+          v-for="item in nav"
+          :key="item.to"
+          :to="item.to"
+          class="nav-link"
+          :class="{ 'is-active': isActive(item) }"
+          @click="navOpen = false"
+        >
+          <span class="nav-icon" aria-hidden="true">
+            <svg v-if="item.icon === 'home'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M5.5 9.5V21h13V9.5" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'newspaper'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="14" height="15" rx="2" /><path d="M17 9h4v9a2 2 0 0 1-2 2h-2" /><path d="M6.5 9h7M6.5 12.5h7M6.5 16h4" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'trophy'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z" /><path d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3" stroke-linecap="round" /><path d="M12 13v4M9 20h6" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'github'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 19c-4 1.2-4-2-5.5-2.5M15 21v-3.3a3 3 0 0 0-.8-2.3c2.6-.3 5.3-1.3 5.3-5.9a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.3 2.8 5.3 3.1 5.3 3.1a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 3.9 9.5c0 4.5 2.7 5.6 5.3 5.9a3 3 0 0 0-.8 2.3V21" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <svg v-else-if="item.icon === 'bot'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 4v4M8.5 13h.01M15.5 13h.01" stroke-linecap="round" /><path d="M9.5 16.5h5" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'chip'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M10 3v3M14 3v3M10 18v3M14 18v3M3 10h3M3 14h3M18 10h3M18 14h3" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'grid'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>
+            <svg v-else-if="item.icon === 'columns'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="7.5" height="14" rx="1.5" /><rect x="13" y="5" width="7.5" height="14" rx="1.5" /></svg>
+            <svg v-else-if="item.icon === 'wrench'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 6.5a4 4 0 0 0 5 5L9 22l-4-4L15.5 7.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M18 3l3 3-2 2-3-3 2-2Z" stroke-linejoin="round" /></svg>
+            <svg v-else-if="item.icon === 'pen'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4Z" stroke-linejoin="round" /><path d="M14 6l4 4" stroke-linecap="round" /></svg>
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5h.01" stroke-linecap="round" /></svg>
+          </span>
+          {{ item.label }}
+        </RouterLink>
+      </nav>
+
+      <div class="sidebar-foot">
+        <p>数据来自 GitHub、Hugging Face、Hacker News、arXiv、SWE-bench 的公开接口。</p>
+        <p style="margin-top: 6px">AI 整理内容均经人工审核后发布。</p>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn mobile-nav-toggle" aria-label="打开导航" @click="navOpen = !navOpen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" /></svg>
+        </button>
+        <button class="search-trigger" type="button" @click="searchOpen = true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><path d="m16.5 16.5 4 4" stroke-linecap="round" /></svg>
+          <span class="search-label">搜索项目、技术或关键词…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <div class="topbar-actions">
+          <span class="chip">{{ today }}</span>
+          <RouterLink class="icon-btn" to="/about">数据说明</RouterLink>
+          <button
+            class="icon-btn theme-toggle"
+            type="button"
+            :aria-label="theme === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
+            :title="theme === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
+            @click="toggleTheme"
+          >
+            <svg v-if="theme === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="4.2" />
+              <path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6" stroke-linecap="round" />
+            </svg>
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.7 8.7 0 1 0 20.5 14.2Z" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <RouterLink class="btn btn-primary btn-sm" to="/admin/login">管理</RouterLink>
+        </div>
+      </header>
+
+      <main>
+        <slot />
+      </main>
+
+      <footer class="site-foot">
+        <div class="site-foot-inner">
+          <div>
+            <h4>TECH RADAR</h4>
+            <p>面向程序员、测试工程师与 AI 开发者的全球技术情报中文站。所有指标标注来源、统计窗口与采集时间。</p>
+          </div>
+          <div>
+            <h4>浏览</h4>
+            <ul>
+              <li><RouterLink to="/daily">每日情报</RouterLink></li>
+              <li><RouterLink to="/rankings">排行榜</RouterLink></li>
+              <li><RouterLink to="/projects">GitHub 项目</RouterLink></li>
+              <li><RouterLink to="/agents">AI Agent</RouterLink></li>
+              <li><RouterLink to="/models">大模型</RouterLink></li>
+              <li><RouterLink to="/topics">主题榜</RouterLink></li>
+              <li><RouterLink to="/compare">项目对比</RouterLink></li>
+            </ul>
+          </div>
+          <div>
+            <h4>数据来源</h4>
+            <ul>
+              <li><a href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+              <li><a href="https://huggingface.co" target="_blank" rel="noopener noreferrer">Hugging Face</a></li>
+              <li><a href="https://news.ycombinator.com" target="_blank" rel="noopener noreferrer">Hacker News</a></li>
+              <li><a href="https://arxiv.org" target="_blank" rel="noopener noreferrer">arXiv</a></li>
+              <li><a href="https://www.swebench.com" target="_blank" rel="noopener noreferrer">SWE-bench</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4>说明</h4>
+            <ul>
+              <li><RouterLink to="/methodology">算法与口径</RouterLink></li>
+              <li><RouterLink to="/search">全站搜索</RouterLink></li>
+              <li><RouterLink to="/about#sources">采集与合规</RouterLink></li>
+              <li><RouterLink to="/about#contact">纠错与下线</RouterLink></li>
+            </ul>
+          </div>
+        </div>
+        <p class="foot-note">
+          本站不宣称自行实测模型或 Agent；Star 数不代表项目质量。首页地球影像：NASA Earth Observatory（公有领域），经 Wikimedia Commons 获取。
+        </p>
+      </footer>
+    </div>
+
+    <SearchDialog :open="searchOpen" @close="searchOpen = false" />
+  </div>
+</template>

@@ -1,0 +1,357 @@
+export interface Meta {
+  request_id: string
+  timestamp: string
+  page: number | null
+  page_size: number | null
+  total: number | null
+}
+
+export interface Envelope<T> {
+  data: T
+  meta: Meta
+}
+
+export interface SourceRef {
+  name: string
+  url: string
+  observed_at: string | null
+}
+
+export interface Topic {
+  key: string
+  name_zh: string
+  description: string
+  count: number
+}
+
+export interface TopicDetail extends Topic {
+  top_projects: ProjectCardData[]
+}
+
+export interface Category {
+  key: string
+  name_zh: string
+  name_en: string
+  description: string | null
+  icon: string | null
+  count: number
+}
+
+export interface MetricCardData {
+  label: string
+  value: number
+  delta_pct: number | null
+  window: string
+  updated_at: string
+}
+
+export interface ProjectCardData {
+  slug: string
+  name: string
+  owner: string
+  full_name: string
+  one_liner_zh: string | null
+  description_zh: string | null
+  category_key: string | null
+  primary_language: string | null
+  topics: string[]
+  site_topics: string[]
+  stars: number
+  forks: number
+  stars_delta_24h: number
+  stars_delta_7d: number
+  stars_delta_30d: number
+  created_at_source: string | null
+  license_spdx: string | null
+  repository_url: string
+  homepage_url: string | null
+  pushed_at: string | null
+  last_seen_at: string
+  archived: boolean
+  heat_score: number | null
+  recommendation_label: string | null
+  avatar_url: string | null
+}
+
+export interface Release {
+  tag_name: string
+  title: string | null
+  published_at: string | null
+  html_url: string | null
+}
+
+export interface Analysis {
+  summary: string
+  one_liner: string | null
+  problem_solved: string | null
+  key_features: string[]
+  target_users: string[]
+  strengths: string[]
+  limitations: string[]
+  recommendation_label: string | null
+  evidence: SourceRef[]
+  uncertainties: string[]
+  confidence: number | null
+  model_name: string
+  model_provider: string
+  prompt_version: string
+  ai_generated: boolean
+}
+
+export interface ProjectDetailData extends ProjectCardData {
+  open_issues: number
+  description_original: string | null
+  first_seen_at: string
+  snapshot_count: number
+  releases: Release[]
+  analysis: Analysis | null
+  evidence: SourceRef[]
+  risks: string[]
+}
+
+export interface MetricPoint {
+  observed_at: string
+  stars: number
+  forks: number
+}
+
+export interface MetricSeries {
+  project_slug: string
+  range: string
+  points: MetricPoint[]
+  missing_note: string | null
+}
+
+export interface AgentData {
+  slug: string
+  name: string
+  agent_type: string
+  category: string
+  one_liner_zh: string | null
+  description_zh: string | null
+  repository_url: string | null
+  official_url: string | null
+  underlying_model: string | null
+  stars: number
+  heat_score: number | null
+  open_source: boolean
+  tags: string[]
+  first_seen_at: string | null
+  last_seen_at: string | null
+  avatar_url: string | null
+}
+
+export interface ModelData {
+  slug: string
+  display_name: string
+  provider: string
+  model_family: string | null
+  category: string
+  open_weights: boolean | null
+  license_name: string | null
+  context_window: number | null
+  description_zh: string | null
+  release_date: string | null
+  official_url: string | null
+  observation_score: number | null
+  downloads: number | null
+  likes: number | null
+  avatar_url: string | null
+}
+
+export interface BenchmarkResult {
+  benchmark_key: string
+  benchmark_name: string
+  publisher: string
+  methodology_url: string | null
+  model_version: string
+  score: number
+  score_unit: string
+  rank: number | null
+  evaluated_at: string
+  source_url: string
+}
+
+export interface ModelDetailData extends ModelData {
+  results: BenchmarkResult[]
+}
+
+export interface IntelligenceCardData {
+  slug: string
+  title: string
+  summary: string
+  category: string
+  tags: string[]
+  item_type: string
+  why_it_matters: string | null
+  ai_generated: boolean
+  confidence: number | null
+  published_at: string | null
+  source_published_at: string | null
+  collected_at: string
+  source_refs: SourceRef[]
+  entity_slug: string | null
+}
+
+export interface IntelligenceDetailData extends IntelligenceCardData {
+  body_md: string | null
+}
+
+export interface RankingEntry {
+  rank: number
+  score: number
+  score_breakdown: Record<string, number>
+  entity_type: string
+  slug: string
+  name: string
+  subtitle: string | null
+  metric_label: string | null
+  metric_value: number | null
+  delta: number | null
+  trend: 'up' | 'down' | 'flat'
+  avatar_url: string | null
+}
+
+export interface RankingData {
+  key: string
+  name: string
+  entity_type: string
+  window_key: string
+  methodology_version: string
+  description: string | null
+  weights: Record<string, number>
+  calculated_at: string | null
+  window_start: string | null
+  window_end: string | null
+  coverage_note: string | null
+  entries: RankingEntry[]
+}
+
+export interface DailySection {
+  section_key: string
+  title: string
+  items: IntelligenceCardData[]
+}
+
+export interface DailyReportData {
+  report_date: string
+  timezone: string
+  title: string
+  intro: string | null
+  highlights: { slug: string; title: string; summary: string; category: string }[]
+  stats: Record<string, string | number | boolean>
+  status: string
+  published_at: string | null
+  generated_at: string
+  sections: DailySection[]
+}
+
+export interface DailySummary {
+  report_date: string
+  title: string
+  status: string
+  published_at: string | null
+}
+
+export interface Freshness {
+  sources_total: number
+  sources_healthy: number
+  last_collected_at: string | null
+  published_intelligence: number
+  window_note: string
+}
+
+export interface OverviewData {
+  report_date: string | null
+  report_title: string | null
+  updated_at: string
+  freshness: Freshness
+  metrics: MetricCardData[]
+  highlights: ProjectCardData[]
+  trending_projects: ProjectCardData[]
+  new_projects: ProjectCardData[]
+  agent_moves: AgentData[]
+  model_moves: ModelData[]
+  rankings: RankingData[]
+  timeline: IntelligenceCardData[]
+  categories: Category[]
+}
+
+export interface SearchResults {
+  projects: ProjectCardData[]
+  intelligence: IntelligenceCardData[]
+  agents: AgentData[]
+  models: ModelData[]
+}
+
+export interface AdminMe {
+  email: string
+  display_name: string
+  role: string
+  csrf_token: string
+}
+
+export interface ReviewQueueItem {
+  id: string
+  slug: string
+  title: string
+  summary: string
+  category: string
+  item_type: string
+  status: string
+  ai_generated: boolean
+  confidence: number | null
+  created_at: string
+  source_refs: SourceRef[]
+}
+
+export interface ReviewDetailData extends ReviewQueueItem {
+  body_md: string | null
+  why_it_matters: string | null
+  tags: string[]
+  entity_type: string | null
+  entity_slug: string | null
+  entity_snapshot: Record<string, unknown>
+  audit_log: { action: string; reason: string | null; created_at: string }[]
+}
+
+export interface SourceData {
+  id: string
+  key: string
+  name: string
+  enabled: boolean
+  status: string
+  base_url: string | null
+  last_success_at: string | null
+  last_error_at: string | null
+  last_error: string | null
+  last_run: { status: string; started_at: string; read_count: number; created_count: number; updated_count: number } | null
+}
+
+export interface TaskData {
+  id: string
+  source_key: string
+  source_name: string
+  status: string
+  trigger: string
+  started_at: string
+  finished_at: string | null
+  requests: number
+  read_count: number
+  created_count: number
+  updated_count: number
+  skipped_count: number
+  failed_count: number
+  error_summary: string | null
+}
+
+export interface AdminOverviewData {
+  pending_review: number
+  published_intelligence: number
+  projects: number
+  agents: number
+  models: number
+  reports: number
+  sources_degraded: number
+  last_success_at: string | null
+}

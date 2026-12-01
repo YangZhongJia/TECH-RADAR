@@ -1,0 +1,8 @@
+# Build context for the web image. node_modules is 160MB of local binaries and
+# must never be uploaded; the Docker build installs its own copy.
+.env
+node_modules/
+dist/
+.tmp/
+*.log
+tsconfig.tsbuildinfo

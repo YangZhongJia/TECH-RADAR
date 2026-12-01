@@ -1,0 +1,120 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    # Kernels older than 4.6 lack pwritev2. Docker’s default seccomp profile
+    # blocks it with EPERM instead of ENOSYS, so PostgreSQL 16 aborts during
+    # initdb ("could not write to file postmaster.pid"). Unconfined lets the
+    # kernel answer ENOSYS, which libpq falls back from cleanly.
+    security_opt:
+      - seccomp=unconfined
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-techradar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-techradar}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-techradar}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./apps/api
+      args:
+        # Empty = official PyPI. Set PIP_INDEX_URL in .env on slow networks.
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-techradar}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-techradar}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Not published: the only public entry point is the nginx `web` service.
+    # Use `docker compose exec api ...` for local debugging.
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./apps/api
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+    command: ["python", "-m", "app.worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-techradar}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-techradar}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  beat:
+    build:
+      context: ./apps/api
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+    command: ["python", "-m", "app.beat"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-techradar}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-techradar}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./apps/web
+    ports:
+      # Set WEB_PORT=8080 if something else already owns :80 on the host.
+      - "${WEB_PORT:-80}:80"
+    networks:
+      - default
+      # Lets an existing reverse proxy (e.g. another stack’s Caddy) reach this
+      # container by name without publishing an extra host port.
+      - proxy
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-eggs_egg_network}

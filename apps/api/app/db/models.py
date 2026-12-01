@@ -1,0 +1,456 @@
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    PrimaryKeyConstraint,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.session import Base
+
+
+def _uuid() -> uuid.UUID:
+    return uuid.uuid4()
+
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class DataSource(Base, TimestampMixin):
+    __tablename__ = "data_sources"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    key: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    base_url: Mapped[str | None] = mapped_column(Text)
+    source_type: Mapped[str] = mapped_column(String(30), nullable=False, default="api")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    config: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    rate_limit_state: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="idle")
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+
+class RawItem(Base, TimestampMixin):
+    __tablename__ = "raw_items"
+    __table_args__ = (UniqueConstraint("source_id", "external_id", name="uq_raw_items_source_external"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("data_sources.id"), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    item_type: Mapped[str] = mapped_column(String(50), nullable=False, default="repository")
+    canonical_url: Mapped[str | None] = mapped_column(Text)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    processing_status: Mapped[str] = mapped_column(String(30), nullable=False, default="new")
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    key: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    name_zh: Mapped[str] = mapped_column(String(100), nullable=False)
+    name_en: Mapped[str] = mapped_column(String(100), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    icon: Mapped[str | None] = mapped_column(String(60))
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class Project(Base, TimestampMixin):
+    __tablename__ = "projects"
+    __table_args__ = (
+        Index("ix_projects_category_first_seen", "category_key", "first_seen_at"),
+        Index("ix_projects_status_last_seen", "content_status", "last_seen_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    source_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("data_sources.id"))
+    external_id: Mapped[str | None] = mapped_column(String(255))
+    full_name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    slug: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    owner: Mapped[str] = mapped_column(String(255), nullable=False)
+    description_original: Mapped[str | None] = mapped_column(Text)
+    description_zh: Mapped[str | None] = mapped_column(Text)
+    one_liner_zh: Mapped[str | None] = mapped_column(String(200))
+    homepage_url: Mapped[str | None] = mapped_column(Text)
+    repository_url: Mapped[str] = mapped_column(Text, nullable=False)
+    license_spdx: Mapped[str | None] = mapped_column(String(100))
+    primary_language: Mapped[str | None] = mapped_column(String(100))
+    topics: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    site_topics: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    category_key: Mapped[str | None] = mapped_column(String(80))
+    stars: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    forks: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    open_issues: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    stars_delta_24h: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    stars_delta_7d: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    stars_delta_30d: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    activity_points: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    quality_points: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    has_readme: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    content_status: Mapped[str] = mapped_column(String(30), nullable=False, default="published")
+    editorial_note: Mapped[str | None] = mapped_column(Text)
+
+    snapshots: Mapped[list[ProjectSnapshot]] = relationship(
+        back_populates="project", order_by="ProjectSnapshot.observed_at", cascade="all, delete-orphan"
+    )
+    releases: Mapped[list[ProjectRelease]] = relationship(back_populates="project", cascade="all, delete-orphan")
+
+
+class ProjectSnapshot(Base):
+    __tablename__ = "project_snapshots"
+    __table_args__ = (UniqueConstraint("project_id", "observed_at", name="uq_project_snapshot_time"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    stars: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    forks: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    open_issues: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    watchers: Mapped[int | None] = mapped_column(BigInteger)
+    pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    project: Mapped[Project] = relationship(back_populates="snapshots")
+
+
+class ProjectRelease(Base):
+    __tablename__ = "project_releases"
+    __table_args__ = (UniqueConstraint("project_id", "external_id", name="uq_project_release"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    tag_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    title: Mapped[str | None] = mapped_column(Text)
+    body: Mapped[str | None] = mapped_column(Text)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    html_url: Mapped[str | None] = mapped_column(Text)
+
+    project: Mapped[Project] = relationship(back_populates="releases")
+
+
+class ProjectAnalysis(Base):
+    __tablename__ = "project_analyses"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), nullable=False)
+    language: Mapped[str] = mapped_column(String(10), nullable=False, default="zh-CN")
+    prompt_version: Mapped[str] = mapped_column(String(50), nullable=False, default="v1")
+    model_provider: Mapped[str] = mapped_column(String(80), nullable=False, default="rule")
+    model_name: Mapped[str] = mapped_column(String(120), nullable=False, default="rule-based")
+    one_liner: Mapped[str | None] = mapped_column(String(200))
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    problem_solved: Mapped[str | None] = mapped_column(Text)
+    key_features: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    target_users: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    strengths: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    limitations: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    recommendation_label: Mapped[str | None] = mapped_column(String(40))
+    evidence: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    uncertainties: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    confidence: Mapped[float | None] = mapped_column(Numeric(5, 4))
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="draft")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class AIModel(Base, TimestampMixin):
+    __tablename__ = "models"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    provider: Mapped[str] = mapped_column(String(120), nullable=False)
+    model_key: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    slug: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    display_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    release_date: Mapped[date | None] = mapped_column(Date)
+    model_family: Mapped[str | None] = mapped_column(String(120))
+    open_weights: Mapped[bool | None] = mapped_column(Boolean)
+    license_name: Mapped[str | None] = mapped_column(String(255))
+    official_url: Mapped[str | None] = mapped_column(Text)
+    model_card_url: Mapped[str | None] = mapped_column(Text)
+    avatar_url: Mapped[str | None] = mapped_column(Text)
+    description_zh: Mapped[str | None] = mapped_column(Text)
+    context_window: Mapped[int | None] = mapped_column(Integer)
+    category: Mapped[str] = mapped_column(String(60), nullable=False, default="general")
+    observation_score: Mapped[float | None] = mapped_column(Numeric(6, 2))
+    downloads: Mapped[int | None] = mapped_column(BigInteger)
+    likes: Mapped[int | None] = mapped_column(BigInteger)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    content_status: Mapped[str] = mapped_column(String(30), nullable=False, default="published")
+
+    results: Mapped[list[ModelBenchmarkResult]] = relationship(back_populates="model", cascade="all, delete-orphan")
+
+
+class Benchmark(Base, TimestampMixin):
+    __tablename__ = "benchmarks"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    key: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    domain: Mapped[str] = mapped_column(String(100), nullable=False)
+    publisher: Mapped[str] = mapped_column(String(255), nullable=False)
+    methodology_url: Mapped[str | None] = mapped_column(Text)
+    score_direction: Mapped[str] = mapped_column(String(20), nullable=False, default="higher")
+    description: Mapped[str | None] = mapped_column(Text)
+
+
+class ModelBenchmarkResult(Base):
+    __tablename__ = "model_benchmark_results"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    model_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("models.id"), nullable=False)
+    benchmark_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("benchmarks.id"), nullable=False)
+    model_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    score: Mapped[float] = mapped_column(Numeric(14, 6), nullable=False)
+    score_unit: Mapped[str] = mapped_column(String(50), nullable=False, default="score")
+    rank: Mapped[int | None] = mapped_column(Integer)
+    sample_size: Mapped[int | None] = mapped_column(Integer)
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    source_url: Mapped[str] = mapped_column(Text, nullable=False)
+    source_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+
+    model: Mapped[AIModel] = relationship(back_populates="results")
+    benchmark: Mapped[Benchmark] = relationship()
+
+
+class Agent(Base, TimestampMixin):
+    __tablename__ = "agents"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    slug: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    agent_type: Mapped[str] = mapped_column(String(80), nullable=False, default="coding-agent")
+    category: Mapped[str] = mapped_column(String(80), nullable=False, default="coding")
+    repository_url: Mapped[str | None] = mapped_column(Text)
+    official_url: Mapped[str | None] = mapped_column(Text)
+    underlying_model: Mapped[str | None] = mapped_column(Text)
+    description_zh: Mapped[str | None] = mapped_column(Text)
+    one_liner_zh: Mapped[str | None] = mapped_column(String(200))
+    stars: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    heat_score: Mapped[float | None] = mapped_column(Numeric(6, 2))
+    open_source: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    tags: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="published")
+
+    evaluations: Mapped[list[AgentEvaluation]] = relationship(back_populates="agent", cascade="all, delete-orphan")
+
+
+class AgentEvaluation(Base):
+    __tablename__ = "agent_evaluations"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id"), nullable=False)
+    benchmark_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("benchmarks.id"), nullable=False)
+    agent_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    model_version: Mapped[str | None] = mapped_column(String(255))
+    score: Mapped[float] = mapped_column(Numeric(14, 6), nullable=False)
+    success_rate: Mapped[float | None] = mapped_column(Numeric(8, 5))
+    cost_usd: Mapped[float | None] = mapped_column(Numeric(14, 6))
+    latency_ms: Mapped[float | None] = mapped_column(Numeric(14, 3))
+    environment: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    source_url: Mapped[str] = mapped_column(Text, nullable=False)
+    reproducible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    agent: Mapped[Agent] = relationship(back_populates="evaluations")
+    benchmark: Mapped[Benchmark] = relationship()
+
+
+class Article(Base, TimestampMixin):
+    __tablename__ = "articles"
+    __table_args__ = (UniqueConstraint("source_id", "external_id", name="uq_article_source_external"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("data_sources.id"), nullable=False)
+    external_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    title_original: Mapped[str] = mapped_column(Text, nullable=False)
+    title_zh: Mapped[str | None] = mapped_column(Text)
+    summary_zh: Mapped[str | None] = mapped_column(Text)
+    canonical_url: Mapped[str] = mapped_column(Text, nullable=False)
+    author: Mapped[str | None] = mapped_column(Text)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    category_key: Mapped[str] = mapped_column(String(80), nullable=False, default="developer_tools")
+    score: Mapped[int | None] = mapped_column(Integer)
+    comments: Mapped[int | None] = mapped_column(Integer)
+    content_status: Mapped[str] = mapped_column(String(30), nullable=False, default="published")
+
+
+class IntelligenceItem(Base, TimestampMixin):
+    __tablename__ = "intelligence_items"
+    __table_args__ = (Index("ix_intelligence_status_published", "status", "published_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    slug: Mapped[str] = mapped_column(String(180), unique=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    body_md: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(80), nullable=False)
+    tags: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    why_it_matters: Mapped[str | None] = mapped_column(Text)
+    item_type: Mapped[str] = mapped_column(String(40), nullable=False, default="project")
+    entity_type: Mapped[str | None] = mapped_column(String(40))
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    source_refs: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    ai_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    confidence: Mapped[float | None] = mapped_column(Numeric(5, 4))
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="in_review")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    source_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class DailyReport(Base, TimestampMixin):
+    __tablename__ = "daily_reports"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    report_date: Mapped[date] = mapped_column(Date, unique=True, nullable=False)
+    timezone: Mapped[str] = mapped_column(String(50), nullable=False, default="Asia/Shanghai")
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    intro: Mapped[str | None] = mapped_column(Text)
+    highlights: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    stats: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="draft")
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    items: Mapped[list[DailyReportItem]] = relationship(back_populates="report", cascade="all, delete-orphan")
+
+
+class DailyReportItem(Base):
+    __tablename__ = "daily_report_items"
+    __table_args__ = (PrimaryKeyConstraint("report_id", "item_type", "item_id"),)
+
+    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("daily_reports.id"), nullable=False)
+    item_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    section_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    editorial_note: Mapped[str | None] = mapped_column(Text)
+
+    report: Mapped[DailyReport] = relationship(back_populates="items")
+
+
+class RankingDefinition(Base, TimestampMixin):
+    __tablename__ = "ranking_definitions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    window_key: Mapped[str] = mapped_column(String(30), nullable=False, default="24h")
+    methodology_version: Mapped[str] = mapped_column(String(50), nullable=False, default="v1")
+    weights: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    description: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class RankingEntry(Base):
+    __tablename__ = "ranking_entries"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    ranking_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ranking_definitions.id"), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    score: Mapped[float] = mapped_column(Numeric(10, 4), nullable=False)
+    score_breakdown: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    calculated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    methodology_version: Mapped[str] = mapped_column(String(50), nullable=False, default="v1")
+
+    ranking: Mapped[RankingDefinition] = relationship()
+
+
+class AdminUser(Base):
+    __tablename__ = "admin_users"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False, default="管理员")
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(String(30), nullable=False, default="admin")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class AdminSession(Base):
+    __tablename__ = "admin_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("admin_users.id"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    csrf_token: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ReviewAction(Base):
+    __tablename__ = "review_actions"
+    __table_args__ = (Index("ix_review_actions_target", "target_type", "target_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    admin_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admin_users.id"))
+    target_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text)
+    before_data: Mapped[dict | None] = mapped_column(JSONB)
+    after_data: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CollectionRun(Base):
+    __tablename__ = "collection_runs"
+    __table_args__ = (Index("ix_collection_runs_source_started", "source_id", "started_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("data_sources.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="queued")
+    trigger: Mapped[str] = mapped_column(String(30), nullable=False, default="schedule")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    requests: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    read_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    skipped_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_summary: Mapped[str | None] = mapped_column(Text)
+    cursor: Mapped[str | None] = mapped_column(Text)
