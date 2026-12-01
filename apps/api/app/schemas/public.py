@@ -198,6 +198,7 @@ class IntelligenceCard(BaseModel):
     collected_at: datetime
     source_refs: list[SourceRef] = []
     entity_slug: str | None = None
+    avatar_url: str | None = None
 
 
 class IntelligenceDetail(IntelligenceCard):
@@ -401,3 +402,13 @@ class AdminOverview(BaseModel):
 
 
 ProjectDetail.model_rebuild()
+
+
+class SubmissionIn(BaseModel):
+    repo_url: str = Field(min_length=10, max_length=300)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class SubmissionOut(BaseModel):
+    status: str
+    repo_full_name: str

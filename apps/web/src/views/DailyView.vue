@@ -4,22 +4,13 @@ import { RouterLink } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { DailyReportData, DailySummary, IntelligenceCardData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
+import SourceAvatar from '@/components/SourceAvatar.vue'
 import { categoryName, formatDate, formatNumber, relativeTime } from '@/utils/format'
 
 const loading = ref(true)
 const error = ref<string | null>(null)
 const reports = ref<DailySummary[]>([])
 const report = ref<DailyReportData | null>(null)
-
-const itemTypeLabels: Record<string, string> = {
-  project: '项目',
-  discussion: '讨论',
-  paper: '论文',
-  model: '模型',
-  agent: 'Agent',
-  tool: '工具',
-  release: '发布',
-}
 
 function itemLink(item: IntelligenceCardData): string {
   return item.entity_slug ? `/projects/${item.entity_slug}` : `/intelligence/${item.slug}`
@@ -201,15 +192,14 @@ onMounted(load)
                     class="project-card"
                   >
                     <div class="project-card-head">
+                      <SourceAvatar :src="item.avatar_url" :name="item.title" :size="20" />
                       <span class="chip accent">{{ categoryName(item.category) }}</span>
-                      <span class="chip">{{ itemTypeLabels[item.item_type] ?? item.item_type }}</span>
                       <span v-if="item.ai_generated" class="chip warning" style="margin-left: auto">AI 整理</span>
                     </div>
                     <div class="project-card-title">{{ item.title }}</div>
                     <p class="project-card-desc">{{ item.summary }}</p>
                     <div class="project-card-foot">
                       <span>{{ relativeTime(item.published_at || item.source_published_at || item.collected_at) }}</span>
-                      <span v-if="item.entity_slug" style="margin-left: auto">关联项目 →</span>
                     </div>
                   </RouterLink>
                 </div>

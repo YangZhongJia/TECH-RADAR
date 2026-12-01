@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import SearchDialog from '@/components/SearchDialog.vue'
+import LanguageMenu from '@/components/LanguageMenu.vue'
+import { t } from '@/utils/i18n'
 import { applyTheme, readTheme, type Theme } from '@/utils/theme'
 
 const route = useRoute()
@@ -10,17 +12,18 @@ const searchOpen = ref(false)
 const theme = ref<Theme>('dark')
 
 const nav = [
-  { to: '/', label: '首页', icon: 'home' },
-  { to: '/daily', label: '每日情报', icon: 'newspaper' },
-  { to: '/rankings', label: '排行榜', icon: 'trophy' },
-  { to: '/topics', label: '主题榜', icon: 'grid' },
-  { to: '/projects', label: 'GitHub 项目', icon: 'github' },
-  { to: '/agents', label: 'AI Agent', icon: 'bot' },
-  { to: '/models', label: '大模型', icon: 'chip' },
-  { to: '/projects?category=developer_tools', label: '开发与测试', icon: 'wrench', match: 'developer_tools' },
-  { to: '/projects?category=product_design', label: '产品设计', icon: 'pen', match: 'product_design' },
-  { to: '/compare', label: '项目对比', icon: 'columns' },
-  { to: '/methodology', label: '算法与口径', icon: 'info' },
+  { to: '/', label: 'nav.home', fallback: '首页', icon: 'home' },
+  { to: '/daily', label: 'nav.daily', fallback: '每日情报', icon: 'newspaper' },
+  { to: '/rankings', label: 'nav.rankings', fallback: '排行榜', icon: 'trophy' },
+  { to: '/topics', label: 'nav.topics', fallback: '主题榜', icon: 'grid' },
+  { to: '/projects', label: 'nav.projects', fallback: 'GitHub 项目', icon: 'github' },
+  { to: '/agents', label: 'nav.agents', fallback: 'AI Agent', icon: 'bot' },
+  { to: '/models', label: 'nav.models', fallback: '大模型', icon: 'chip' },
+  { to: '/projects?category=developer_tools', label: 'nav.devTest', fallback: '开发与测试', icon: 'wrench', match: 'developer_tools' },
+  { to: '/projects?category=product_design', label: 'nav.productDesign', fallback: '产品设计', icon: 'pen', match: 'product_design' },
+  { to: '/compare', label: 'nav.compare', fallback: '项目对比', icon: 'columns' },
+  { to: '/methodology', label: 'nav.methodology', fallback: '算法与口径', icon: 'info' },
+  { to: '/submit', label: 'nav.submit', fallback: '提交项目', icon: 'plus' },
 ]
 
 const today = computed(() =>
@@ -96,9 +99,10 @@ onMounted(() => {
             <svg v-else-if="item.icon === 'columns'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="7.5" height="14" rx="1.5" /><rect x="13" y="5" width="7.5" height="14" rx="1.5" /></svg>
             <svg v-else-if="item.icon === 'wrench'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 6.5a4 4 0 0 0 5 5L9 22l-4-4L15.5 7.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M18 3l3 3-2 2-3-3 2-2Z" stroke-linejoin="round" /></svg>
             <svg v-else-if="item.icon === 'pen'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4Z" stroke-linejoin="round" /><path d="M14 6l4 4" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'plus'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5" /><path d="M12 8v8M8 12h8" stroke-linecap="round" /></svg>
             <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5h.01" stroke-linecap="round" /></svg>
           </span>
-          {{ item.label }}
+          {{ t(item.label) === item.label ? item.fallback : t(item.label) }}
         </RouterLink>
       </nav>
 
@@ -120,6 +124,7 @@ onMounted(() => {
         </button>
         <div class="topbar-actions">
           <span class="chip">{{ today }}</span>
+          <LanguageMenu />
           <RouterLink class="icon-btn" to="/about">数据说明</RouterLink>
           <button
             class="icon-btn theme-toggle"

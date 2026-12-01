@@ -182,10 +182,14 @@ def derive_key_features(payload: dict[str, Any]) -> list[str]:
 
     out: list[str] = []
     if zh:
-        for part in re.split(r"[、,，;；]", zh):
-            part = part.strip(" .。")
-            if len(part) >= 3 and part not in out:
-                out.append(part[:160])
+        # Split on sentence boundaries only. Enumeration commas (78,419) and
+        # in-sentence lists (Reddit、X、YouTube) are part of one claim, so cutting
+        # on them produced fragments that started mid-sentence.
+        for part in re.split(r"[。!?！？;；]", zh):
+            part = part.strip(" .。,，")
+            if len(part) < 8 or part in out:
+                continue
+            out.append(part[:160])
     if len(out) < 3:
         for key in site_topics:
             if len(out) >= 4:
@@ -212,28 +216,63 @@ def derive_key_features(payload: dict[str, Any]) -> list[str]:
     return out[:6]
 
 
+def _source_strengths(payload: dict[str, Any], stars: int | None, language: str | None) -> list[str]:
+    """Facts a reader can act on, taken only from the source record."""
+    out: list[str] = []
+    license_spdx = payload.get("license_spdx")
+    if license_spdx:
+        out.append(f"以 {license_spdx} 许可开源，可核对授权条款后直接使用")
+    if stars is not None and stars >= 1000:
+        out.append(f"GitHub Star {stars:,}，社区关注度较高")
+    if payload.get("homepage_url"):
+        out.append("提供独立官网，可查看完整文档与示例")
+    if not out:
+        out.append("公开 GitHub 仓库，指标可在来源页面核对")
+    return out[:3]
+
+
 def rule_based_analysis(payload: dict[str, Any]) -> dict[str, Any]:
-    """Deterministic, evidence-only fallback: nothing is asserted that the source did not say."""
+    """Deterministic, evidence-only fallback: nothing is asserted that the source did not say.
+
+    The summary leads with what the project *does*. Boilerplate such as "X is a
+    repository published by Y on GitHub" told a reader nothing they could not
+    already see in the header, so it is reduced to one short clause.
+    """
     stars = payload.get("stars")
     language = payload.get("language")
     category = payload.get("category_key") or "developer_tools"
     label = CATEGORY_LABELS.get(category, "开发工具")
-    one_liner = (payload.get("one_liner_zh") or "").strip() or "来源未提供项目简介"
+    name = payload.get("name") or ""
+    one_liner = (payload.get("one_liner_zh") or "").strip()
+    description = (payload.get("description_original") or "").strip()
+
+    # What the project does: prefer the Chinese one-liner, else the source description.
+    purpose = one_liner or description
+    if purpose and not purpose.endswith(("。", ".", "！", "?")):
+        purpose = purpose.rstrip(" .,。") + "。"
+
     facts = []
-    if stars is not None:
-        facts.append(f"Star {stars:,}")
-    if payload.get("forks") is not None:
-        facts.append(f"Fork {payload['forks']:,}")
     if language:
-        facts.append(f"语言 {language}")
+        facts.append(f"用 {language} 编写")
     if payload.get("license_spdx"):
-        facts.append(f"许可证 {payload['license_spdx']}")
-    summary = (
-        f"{payload.get('name')} 是 {payload.get('owner')} 发布在 GitHub 上的开源项目，属于{label}方向。"
-        f"中文简介：{one_liner}。"
-        + (f"公开指标：{'、'.join(facts)}。" if facts else "")
-        + "以上均为来源字段，未做实测，不代表质量评价。"
-    )
+        facts.append(f"{payload['license_spdx']} 许可")
+    if stars is not None:
+        facts.append(f"GitHub Star {stars:,}")
+
+    parts: list[str] = []
+    if purpose:
+        parts.append(purpose)
+    else:
+        parts.append(f"{name} 是一个{label}方向的 GitHub 开源项目，来源未提供功能描述。")
+    tail = []
+    if facts:
+        tail.append("、".join(facts))
+    if label:
+        tail.append(f"归在{label}类")
+    if tail:
+        parts.append("；".join(tail) + "。")
+    summary = "".join(parts)
+
     return {
         "title_zh": f"{payload.get('name')}：{one_liner}"[:180],
         "one_liner": one_liner,
@@ -241,11 +280,9 @@ def rule_based_analysis(payload: dict[str, Any]) -> dict[str, Any]:
         "problem_solved": "",
         "key_features": derive_key_features(payload),
         "target_users": infer_target_users(category, list(payload.get("site_topics") or [])),
-        # Strengths stay strictly source-derived; never an opinion about quality.
-        "strengths": (
-            [f"来源标注主要语言为 {language}"] if language
-            else ["公开 GitHub 仓库，指标可在来源页面核对"]
-        ),
+        # Strengths stay source-derived. Naming the language added nothing; say what
+        # a reader can actually act on, or admit there is nothing verifiable yet.
+        "strengths": _source_strengths(payload, stars, language),
         "limitations": ["尚未执行可复现的实测，能力与质量未验证"],
         "categories": [{"key": category, "confidence": 0.6}],
         "recommendation_label": "for_reference",

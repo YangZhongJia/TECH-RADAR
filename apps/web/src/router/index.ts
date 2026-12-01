@@ -26,6 +26,7 @@ const router = createRouter({
     { path: '/search', name: 'search', component: () => import('@/views/SearchView.vue') },
     { path: '/methodology', name: 'methodology', component: () => import('@/views/MethodologyView.vue') },
     { path: '/about', name: 'about', component: () => import('@/views/AboutView.vue') },
+    { path: '/submit', name: 'submit', component: () => import('@/views/SubmitView.vue') },
     { path: '/admin/login', name: 'admin-login', component: () => import('@/views/admin/AdminLogin.vue') },
     { path: '/admin', name: 'admin', component: () => import('@/views/admin/AdminLayout.vue'), meta: { requiresAuth: true }, children: [
       { path: '', name: 'admin-overview', component: () => import('@/views/admin/AdminOverview.vue') },
@@ -68,6 +69,7 @@ router.afterEach((to) => {
     search: '全站搜索',
     methodology: '算法与数据口径',
     about: '关于与数据说明',
+    submit: '提交开源项目',
     admin: '管理后台',
   }
   const label = titles[String(to.name ?? '')] ?? ''

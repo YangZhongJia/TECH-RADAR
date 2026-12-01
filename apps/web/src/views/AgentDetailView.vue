@@ -149,15 +149,9 @@ watch(slug, () => void load(), { immediate: true })
               <p v-if="agent.tags.length" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px">
                 <span v-for="tag in agent.tags" :key="tag" class="chip">{{ tag }}</span>
               </p>
-              <p style="font-size: 11.5px; color: var(--muted-dim); margin-top: 12px">
-                以上简介来自来源仓库描述，未做实测；能力与适用性请以仓库文档为准。
-              </p>
             </div>
           </section>
 
-          <p class="chart-note" style="padding: 0">
-            Star 与热度为公开来源的社区关注度指标，随采集时间变化，不代表 Agent 的实际能力或适用性。仓库与官网链接均由来源提供，请以原始页面为准。
-          </p>
         </div>
 
         <aside class="panel" style="height: fit-content">

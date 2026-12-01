@@ -357,7 +357,9 @@ def model_detail(db: Session, slug: str) -> ModelDetail | None:
     )
 
 
-def intelligence_card(item: IntelligenceItem, entity_slug: str | None = None) -> IntelligenceCard:
+def intelligence_card(
+    item: IntelligenceItem, entity_slug: str | None = None, avatar_url: str | None = None
+) -> IntelligenceCard:
     return IntelligenceCard(
         slug=item.slug,
         title=item.title,
@@ -373,15 +375,20 @@ def intelligence_card(item: IntelligenceItem, entity_slug: str | None = None) ->
         collected_at=item.collected_at,
         source_refs=[SourceRef(**s) for s in (item.source_refs or []) if s.get("url")],
         entity_slug=entity_slug,
+        avatar_url=avatar_url,
     )
 
 
-def entity_slugs(db: Session, items: list[IntelligenceItem]) -> dict:
+def entity_icons(db: Session, items: list[IntelligenceItem]) -> dict:
+    """Map entity id -> (slug, avatar_url) so list views can show the source icon."""
     project_ids = [i.entity_id for i in items if i.entity_type == "project" and i.entity_id]
     out: dict = {}
     if project_ids:
-        rows = db.execute(select(Project.id, Project.slug).where(Project.id.in_(project_ids))).all()
-        out.update({pid: slug for pid, slug in rows})
+        rows = db.execute(
+            select(Project.id, Project.slug, Project.owner).where(Project.id.in_(project_ids))
+        ).all()
+        for pid, slug, owner in rows:
+            out[pid] = (slug, project_avatar(owner))
     return out
 
 
@@ -421,8 +428,9 @@ def intelligence_detail(db: Session, slug: str) -> IntelligenceDetail | None:
     ).scalar_one_or_none()
     if item is None:
         return None
-    slugs = entity_slugs(db, [item])
-    card = intelligence_card(item, slugs.get(item.entity_id))
+    icons = entity_icons(db, [item])
+    slug, avatar = icons.get(item.entity_id, (None, None))
+    card = intelligence_card(item, slug, avatar)
     return IntelligenceDetail(**card.model_dump(), body_md=item.body_md)
 
 
@@ -551,7 +559,7 @@ def daily_report(db: Session, report_date: date | None) -> DailyReportOut | None
         .where(DailyReportItem.report_id == report.id, *PUBLISHED_ITEM)
         .order_by(DailyReportItem.sort_order)
     ).all()
-    slugs = entity_slugs(db, [item for _, item in rows])
+    icons = entity_icons(db, [item for _, item in rows])
     sections: dict[str, DailySection] = {}
     for link, item in rows:
         section_key = link.section_key
@@ -561,7 +569,8 @@ def daily_report(db: Session, report_date: date | None) -> DailyReportOut | None
 
             section = DailySection(section_key=section_key, title=section_for(item.item_type), items=[])
             sections[section_key] = section
-        section.items.append(intelligence_card(item, slugs.get(item.entity_id)))
+        slug, avatar = icons.get(item.entity_id, (None, None))
+        section.items.append(intelligence_card(item, slug, avatar))
     return DailyReportOut(
         report_date=report.report_date,
         timezone=report.timezone,
@@ -730,7 +739,7 @@ def overview(db: Session) -> OverviewOut:
             rankings.append(ranking_out(db, definition))
 
     timeline_rows, _ = published_intelligence(db, limit=5)
-    timeline_slugs = entity_slugs(db, timeline_rows)
+    timeline_icons = entity_icons(db, timeline_rows)
     sources_total = int(db.execute(select(func.count()).select_from(DataSource)).scalar_one())
     sources_healthy = int(
         db.execute(
@@ -758,7 +767,7 @@ def overview(db: Session) -> OverviewOut:
         agent_moves=[agent_out(a) for a in agent_moves],
         model_moves=[model_out(m) for m in model_moves],
         rankings=rankings,
-        timeline=[intelligence_card(i, timeline_slugs.get(i.entity_id)) for i in timeline_rows],
+        timeline=[intelligence_card(i, *timeline_icons.get(i.entity_id, (None, None))) for i in timeline_rows],
         categories=categories(db),
     )
 

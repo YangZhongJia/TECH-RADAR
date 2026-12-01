@@ -101,10 +101,12 @@ function topicLabel(key: string): string {
 const positioningText = computed(() => {
   const current = project.value
   if (!current) return null
+  // Prefer the functional summary; fall back to the source one-liner when the
+  // analysis is missing entirely.
   return (
-    analysis.value?.problem_solved ||
     analysis.value?.summary ||
     current.one_liner_zh ||
+    current.description_original ||
     current.description_zh ||
     null
   )
@@ -311,7 +313,7 @@ onMounted(() => {
                 </span>
               </div>
               <p style="margin-top: 12px; color: var(--fg); font-size: 14px; line-height: 1.65">
-                {{ project.one_liner_zh || project.description_zh || project.description_original || '来源未提供项目简介' }}
+                {{ project.one_liner_zh || project.description_original || project.description_zh || '来源未提供项目简介' }}
               </p>
               <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px">
                 <a class="btn btn-primary btn-sm" :href="project.repository_url" target="_blank" rel="noopener noreferrer">访问仓库 ↗</a>

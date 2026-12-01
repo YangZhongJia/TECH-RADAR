@@ -191,6 +191,7 @@ export interface IntelligenceCardData {
   collected_at: string
   source_refs: SourceRef[]
   entity_slug: string | null
+  avatar_url: string | null
 }
 
 export interface IntelligenceDetailData extends IntelligenceCardData {

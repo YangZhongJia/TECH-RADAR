@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime
 from typing import Any, Literal
 
@@ -7,7 +8,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import Text, cast, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Agent, AIModel, Project, RankingDefinition
+from app.core.errors import AppError
+from app.db.models import Agent, AIModel, Project, RankingDefinition, Submission
 from app.db.session import get_db
 from app.schemas.public import (
     DailyReportOut,
@@ -17,6 +19,8 @@ from app.schemas.public import (
     MetricSeries,
     ModelDetail,
     SearchResults,
+    SubmissionIn,
+    SubmissionOut,
 )
 from app.services import queries
 
@@ -199,10 +203,10 @@ def intelligence_list(
         limit=page_size,
         offset=(page - 1) * page_size,
     )
-    slugs = queries.entity_slugs(db, rows)
+    icons = queries.entity_icons(db, rows)
     return envelope(
         request,
-        [queries.intelligence_card(i, slugs.get(i.entity_id)) for i in rows],
+        [queries.intelligence_card(i, *icons.get(i.entity_id, (None, None))) for i in rows],
         page=page,
         page_size=page_size,
         total=total,
@@ -380,13 +384,41 @@ def search(
         .scalars()
         .all()
     )
-    slugs = queries.entity_slugs(db, items)
+    icons = queries.entity_icons(db, items)
     return envelope(
         request,
         SearchResults(
             projects=[queries.project_card(p) for p in projects],
-            intelligence=[queries.intelligence_card(i, slugs.get(i.entity_id)) for i in items],
+            intelligence=[queries.intelligence_card(i, *icons.get(i.entity_id, (None, None))) for i in items],
             agents=[queries.agent_out(a) for a in agents],
             models=[queries.model_out(m) for m in models],
         ),
     )
+
+
+GITHUB_REPO_RE = re.compile(r"^https://github\.com/([\w.-]+)/([\w.-]+)/?$")
+
+
+@router.post("/submissions", status_code=201)
+def create_submission(payload: SubmissionIn, request: Request, db: Session = Depends(get_db)):
+    """Accept a suggested repository. Nothing is published; an operator triages it."""
+    match = GITHUB_REPO_RE.match(payload.repo_url.strip())
+    if match is None:
+        raise AppError("INVALID_REPO_URL", "请输入有效的 GitHub 仓库地址，例如 https://github.com/owner/repo")
+    owner, repo = match.group(1), match.group(2).removesuffix(".git")
+    full_name = f"{owner}/{repo}"
+    # One pending row per repo is enough; repeated clicks should not inflate the queue.
+    existing = db.execute(
+        select(Submission).where(Submission.repo_full_name == full_name, Submission.status == "pending")
+    ).scalar_one_or_none()
+    if existing is not None:
+        return envelope(request, SubmissionOut(status="pending", repo_full_name=full_name))
+    row = Submission(
+        repo_url=f"https://github.com/{full_name}",
+        repo_full_name=full_name,
+        reason=(payload.reason or "").strip() or None,
+        submitter_ip=request.client.host if request.client else None,
+    )
+    db.add(row)
+    db.commit()
+    return envelope(request, SubmissionOut(status=row.status, repo_full_name=full_name))

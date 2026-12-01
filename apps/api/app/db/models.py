@@ -436,6 +436,24 @@ class ReviewAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class Submission(Base):
+    """A visitor-suggested repository, waiting for an operator to triage it.
+
+    Kept separate from `projects`: nothing here is published, and the row records
+    the submitter's own words so an operator can judge the suggestion.
+    """
+
+    __tablename__ = "submissions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    repo_url: Mapped[str] = mapped_column(String(300), nullable=False)
+    repo_full_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="pending")
+    submitter_ip: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class CollectionRun(Base):
     __tablename__ = "collection_runs"
     __table_args__ = (Index("ix_collection_runs_source_started", "source_id", "started_at"),)

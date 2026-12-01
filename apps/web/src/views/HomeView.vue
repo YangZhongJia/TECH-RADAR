@@ -205,9 +205,13 @@ function addToCompare(slug: string) {
       </section>
 
       <section class="metric-strip" aria-label="核心指标">
-        <article v-for="metric in data.metrics" :key="metric.label" class="metric">
-          <span class="metric-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18V9M9.5 18V5M15 18v-6M20.5 18v-9" stroke-linecap="round" /></svg>
+        <article v-for="(metric, index) in data.metrics" :key="metric.label" class="metric">
+          <span class="metric-icon" :class="`metric-icon--${index}`" aria-hidden="true">
+            <svg v-if="index === 0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11Z" /><path d="M8 10h8M8 14h5" stroke-linecap="round" /></svg>
+            <svg v-else-if="index === 1" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3.2 2" stroke-linecap="round" /></svg>
+            <svg v-else-if="index === 2" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.2 1.1 5.9-5.3-2.8-5.3 2.8 1.1-5.9L3.5 9.7l5.9-.8L12 3.5Z" stroke-linejoin="round" /></svg>
+            <svg v-else-if="index === 3" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" stroke-linecap="round" /></svg>
+            <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 4v4M8.5 13h.01M15.5 13h.01" stroke-linecap="round" /><path d="M9.5 16.5h5" stroke-linecap="round" /></svg>
           </span>
           <div style="min-width: 0">
             <div class="metric-value">{{ formatCompact(metric.value) }}</div>
@@ -433,10 +437,6 @@ function addToCompare(slug: string) {
         </div>
       </section>
 
-      <p class="chart-note" style="padding: 14px 0 0">
-        {{ data.freshness.window_note }} Star 增量为本平台快照差值与来源页面自报增量中的较大值，均标注采集时间；当前已发布情报
-        {{ data.freshness.published_intelligence }} 条。
-      </p>
     </template>
   </div>
 </template>
