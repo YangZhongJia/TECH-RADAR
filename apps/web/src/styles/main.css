@@ -1128,7 +1128,38 @@ button {
 /* Homepage three-up row: panels size to their own content instead of being
    stretched to the tallest sibling, which left large blank areas inside them. */
 .home-triad {
-  align-items: start;
+  align-items: stretch;
+}
+
+/* Equal-height panels whose content absorbs the extra space, so no blank band
+   is left under the shortest column. */
+.panel-fill {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.panel-grow {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.panel-grow > * {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Left column of the homepage triad: chart above the new-project list, so the
+   two shorter panels share a column instead of leaving a blank band under them. */
+.home-stack {
+  display: grid;
+  gap: var(--gap);
+  align-content: start;
+}
+
+.stack-item {
+  min-width: 0;
 }
 
 .detail-tabs {

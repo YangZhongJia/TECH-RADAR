@@ -138,6 +138,8 @@ onMounted(() => {
   loadTrend()
   loadTopics()
 })
+const timelineTop = computed(() => data.value?.timeline.slice(0, 4) ?? [])
+
 const compareList = ref<string[]>([])
 function addToCompare(slug: string) {
   if (!compareList.value.includes(slug)) compareList.value.push(slug)
@@ -301,7 +303,7 @@ function addToCompare(slug: string) {
 
       <section class="grid grid-12 home-triad" style="margin-top: var(--gap)">
         <div class="col-4">
-          <div class="panel">
+          <div class="panel panel-fill">
             <div class="panel-head">
               <h2 class="panel-title">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18V9M9.5 18V5M15 18v-6M20.5 18v-9" stroke-linecap="round" /></svg>
@@ -313,13 +315,14 @@ function addToCompare(slug: string) {
                 </button>
               </div>
             </div>
-            <BaseChart :option="chartOption" height="230px" label="按采集时间统计的已发布情报数量折线图" />
+            <div class="panel-grow">
+              <BaseChart :option="chartOption" height="100%" label="按采集时间统计的已发布情报数量折线图" />
+            </div>
             <p class="chart-note">{{ trend?.note ?? '趋势数据不可用' }}</p>
           </div>
         </div>
-
         <div class="col-4">
-          <div class="panel">
+          <div class="panel panel-fill">
             <div class="panel-head">
               <h2 class="panel-title">新星项目</h2>
               <RouterLink class="panel-more" to="/projects?sort=new">更多 →</RouterLink>
@@ -342,15 +345,14 @@ function addToCompare(slug: string) {
             </div>
           </div>
         </div>
-
         <div class="col-4">
-          <div class="panel">
+          <div class="panel panel-fill">
             <div class="panel-head">
               <h2 class="panel-title">技术动态</h2>
               <RouterLink class="panel-more" to="/daily">日报 →</RouterLink>
             </div>
             <ol style="list-style: none; margin: 0; padding: 14px 16px; display: grid; gap: 14px">
-              <li v-for="item in data.timeline" :key="item.slug" style="display: flex; gap: 10px">
+              <li v-for="item in timelineTop" :key="item.slug" style="display: flex; gap: 10px">
                 <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-top: 7px; flex: none"></span>
                 <span style="min-width: 0">
                   <RouterLink :to="`/intelligence/${item.slug}`" style="font-size: 12.5px; display: block; line-height: 1.45">{{ item.title }}</RouterLink>
