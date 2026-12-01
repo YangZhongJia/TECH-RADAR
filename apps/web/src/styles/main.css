@@ -82,10 +82,10 @@
   --panel-from: #ffffff;
   --panel-to: #fbfcfe;
   --rule: rgba(219, 226, 236, 0.9);
-  --hero-veil: rgba(245, 247, 251, 0.9);
-  --hero-veil-2: rgba(245, 247, 251, 0.72);
-  --hero-veil-3: rgba(245, 247, 251, 0.6);
-  --hero-veil-4: rgba(245, 247, 251, 0.95);
+  --hero-veil: rgba(245, 247, 251, 0.94);
+  --hero-veil-2: rgba(245, 247, 251, 0.52);
+  --hero-veil-3: rgba(245, 247, 251, 0.12);
+  --hero-veil-4: rgba(245, 247, 251, 0.9);
   --overlay: rgba(15, 26, 43, 0.45);
   --shadow: 0 16px 34px -26px rgba(15, 26, 43, 0.45);
 }
