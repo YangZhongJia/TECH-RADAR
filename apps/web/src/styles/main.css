@@ -492,22 +492,28 @@ button {
 
 .hero-media {
   position: absolute;
-  inset: 0 0 0 34%;
+  inset: 0 0 0 30%;
   z-index: -1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
 }
 
+/* A transparent globe cut-out: it reads as a planet, not a photo filling the card. */
 .hero-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 60% 42%;
-  opacity: 0.9;
+  width: auto;
+  height: 118%;
+  max-width: none;
+  object-fit: contain;
+  object-position: 62% 46%;
+  opacity: 0.92;
+  filter: saturate(1.05);
 }
 
-/* The earth photo is a night render; in light mode it only reads as texture. */
+/* On the pale surface the globe needs a touch more contrast to stay visible. */
 :root[data-theme='light'] .hero-media img {
-  opacity: 0.28;
-  filter: grayscale(0.35);
+  opacity: 1;
+  filter: saturate(1.15) contrast(1.06) drop-shadow(0 18px 44px rgba(15, 26, 43, 0.18));
 }
 
 .hero-media::after {
@@ -1119,6 +1125,12 @@ button {
 
 /* Balanced two-column flow: panels fill whichever column is shorter, so a
    short panel never strands empty space under a long one. */
+/* Homepage three-up row: panels size to their own content instead of being
+   stretched to the tallest sibling, which left large blank areas inside them. */
+.home-triad {
+  align-items: start;
+}
+
 .detail-tabs {
   margin-top: var(--gap);
   margin-bottom: 0;

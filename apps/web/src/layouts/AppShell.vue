@@ -136,7 +136,6 @@ onMounted(() => {
               <path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.7 8.7 0 1 0 20.5 14.2Z" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </button>
-          <RouterLink class="btn btn-primary btn-sm" to="/admin/login">管理</RouterLink>
         </div>
       </header>
 

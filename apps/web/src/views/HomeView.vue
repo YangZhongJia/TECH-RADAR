@@ -154,7 +154,10 @@ function addToCompare(slug: string) {
     <template v-else-if="data">
       <section class="hero">
         <div class="hero-media" aria-hidden="true">
-          <img src="/media/earth-night.jpg" alt="" />
+          <picture>
+            <source srcset="/media/earth.webp" type="image/webp" />
+            <img src="/media/earth.png" alt="" width="1024" height="1024" decoding="async" />
+          </picture>
         </div>
         <div class="hero-inner">
           <div class="hero-copy">
@@ -296,9 +299,9 @@ function addToCompare(slug: string) {
         </div>
       </section>
 
-      <section class="grid grid-12" style="margin-top: var(--gap)">
+      <section class="grid grid-12 home-triad" style="margin-top: var(--gap)">
         <div class="col-4">
-          <div class="panel" style="height: 100%">
+          <div class="panel">
             <div class="panel-head">
               <h2 class="panel-title">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18V9M9.5 18V5M15 18v-6M20.5 18v-9" stroke-linecap="round" /></svg>
@@ -316,7 +319,7 @@ function addToCompare(slug: string) {
         </div>
 
         <div class="col-4">
-          <div class="panel" style="height: 100%">
+          <div class="panel">
             <div class="panel-head">
               <h2 class="panel-title">新星项目</h2>
               <RouterLink class="panel-more" to="/projects?sort=new">更多 →</RouterLink>
@@ -341,7 +344,7 @@ function addToCompare(slug: string) {
         </div>
 
         <div class="col-4">
-          <div class="panel" style="height: 100%">
+          <div class="panel">
             <div class="panel-head">
               <h2 class="panel-title">技术动态</h2>
               <RouterLink class="panel-more" to="/daily">日报 →</RouterLink>

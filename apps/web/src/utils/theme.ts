@@ -10,13 +10,14 @@ export type Theme = 'dark' | 'light'
 
 const STORAGE_KEY = 'techradar:theme'
 
-export const themeSignal = ref<Theme>('dark')
+export const themeSignal = ref<Theme>('light')
 
 export function readTheme(): Theme {
+  // Light is the product default; only an explicit stored 'dark' opts out.
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'light' ? 'light' : 'dark'
+    return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'
   } catch {
-    return 'dark'
+    return 'light'
   }
 }
 
