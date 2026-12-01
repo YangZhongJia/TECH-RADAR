@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRefreshOnVisible } from '@/composables/useRefreshOnVisible'
 import { RouterLink } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { Topic } from '@/types/api'
@@ -29,6 +30,7 @@ async function load() {
 }
 
 onMounted(load)
+useRefreshOnVisible(load)
 </script>
 
 <template>

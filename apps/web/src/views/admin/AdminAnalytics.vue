@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRefreshOnVisible } from '@/composables/useRefreshOnVisible'
 import { adminApi, ApiError } from '@/api/client'
 import type { AdminAnalyticsData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
@@ -30,6 +31,7 @@ function setRange(days: 7 | 30 | 90) {
 }
 
 onMounted(load)
+useRefreshOnVisible(load)
 
 // A bar chart drawn with divs: the values are small integers, and a chart
 // library would add 500 kB for one sparkline.

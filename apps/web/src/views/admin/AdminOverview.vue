@@ -52,37 +52,40 @@ const metrics = computed<MetricItem[]>(() => {
   ]
 })
 
+// Message keys, not translated text: t() runs at render so the switcher
+// applies without a reload, matching the other admin views.
 const quickLinks = [
-  { to: '/admin/review', label: t('ov.qReview'), desc: t('ov.dReview') },
-  { to: '/admin/sources', label: t('ov.qSources'), desc: t('ov.dSources') },
-  { to: '/admin/tasks', label: t('ov.qTasks'), desc: t('ov.dTasks') },
-  { to: '/admin/reports', label: t('ov.qReports'), desc: t('ov.dReports') },
+  { to: '/admin/review', labelKey: 'ov.qReview', descKey: 'ov.dReview' },
+  { to: '/admin/sources', labelKey: 'ov.qSources', descKey: 'ov.dSources' },
+  { to: '/admin/tasks', labelKey: 'ov.qTasks', descKey: 'ov.dTasks' },
+  { to: '/admin/reports', labelKey: 'ov.qReports', descKey: 'ov.dReports' },
 ]
 
 const actionLabels: Record<string, string> = {
-  edit: t('ov.actEdit'),
-  approve: t('ov.actApprove'),
-  reject: t('ov.actReject'),
-  archive: t('ov.actArchive'),
-  toggle: t('ov.actToggle'),
-  run: t('ov.actRun'),
-  build: t('ov.actBuild'),
-  publish: t('ov.actPublish'),
+  edit: 'ov.actEdit',
+  approve: 'ov.actApprove',
+  reject: 'ov.actReject',
+  archive: 'ov.actArchive',
+  toggle: 'ov.actToggle',
+  run: 'ov.actRun',
+  build: 'ov.actBuild',
+  publish: 'ov.actPublish',
 }
 
 const targetLabels: Record<string, string> = {
-  intelligence: t('ov.tgtIntelligence'),
-  source: t('ov.tgtSource'),
-  report: t('ov.tgtReport'),
+  intelligence: 'ov.tgtIntelligence',
+  source: 'ov.tgtSource',
+  report: 'ov.tgtReport',
 }
 
 function actionLabel(action: string): string {
-  return actionLabels[action] ?? action
+  const key = actionLabels[action]
+  return key ? t(key) : action
 }
 
 function targetLabel(entry: AuditEntry): string {
-  const type = targetLabels[entry.target_type] ?? entry.target_type
-  return `${type} · ${entry.target_id.slice(0, 8)}`
+  const key = targetLabels[entry.target_type]
+  return `${key ? t(key) : entry.target_type} · ${entry.target_id.slice(0, 8)}`
 }
 
 async function load() {
@@ -142,8 +145,8 @@ onMounted(() => {
 
       <section class="quick-grid" :aria-label="t('ov.quickAria')">
         <RouterLink v-for="link in quickLinks" :key="link.to" :to="link.to" class="quick-link">
-          <strong>{{ link.label }}</strong>
-          <span>{{ link.desc }}</span>
+          <strong>{{ t(link.labelKey) }}</strong>
+          <span>{{ t(link.descKey) }}</span>
         </RouterLink>
       </section>
 
