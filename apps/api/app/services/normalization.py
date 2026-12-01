@@ -303,28 +303,31 @@ def chinese_description(
     stars: int | None,
     description: str | None,
 ) -> str:
-    """Deterministic Chinese summary built only from source fields.
+    """Chinese summary that leads with what the project does.
 
-    It never asserts capability: it names the project, its category, its declared topics,
-    language and licence. When an LLM is configured the pipeline replaces this text, and
-    either version still requires human review before it is public.
+    An earlier version opened with "X 是 Y 发布在 GitHub 上的开源项目", which
+    repeated the header and told a reader nothing. The source description is the
+    only field that states the actual function, so it leads whenever it exists;
+    the remaining clauses are short, verifiable facts.
     """
     label = CATEGORY_LABELS.get(category_key or "", "开发工具")
-    topic_text = "、".join(TOPIC_LABELS[t] for t in topics[:3] if t in TOPIC_LABELS)
-    parts = [f"{name} 是 {owner} 发布在 GitHub 上的开源项目，属于{label}方向"]
-    if topic_text:
-        parts.append(f"，涉及{topic_text}")
-    parts.append("。")
+    parts: list[str] = []
+    source = (description or "").strip()
+    if source:
+        parts.append(source.rstrip(" .。") + "。")
+    else:
+        parts.append(f"{name} 是一个{label}方向的 GitHub 开源项目，来源未提供功能描述。")
+
+    facts: list[str] = []
     if language:
-        parts.append(f"项目主要使用 {LANGUAGE_ZH.get(language, language)} 编写")
-        if license_spdx and license_spdx not in {"NOASSERTION", "OTHER"}:
-            parts.append(f"，以 {license_spdx} 许可发布")
-        parts.append("。")
-    elif license_spdx and license_spdx not in {"NOASSERTION", "OTHER"}:
-        parts.append(f"以 {license_spdx} 许可发布。")
+        facts.append(f"用 {LANGUAGE_ZH.get(language, language)} 编写")
+    if license_spdx and license_spdx not in {"NOASSERTION", "OTHER"}:
+        facts.append(f"{license_spdx} 许可")
     if stars:
-        parts.append(f"当前公开 Star 约 {stars:,}。")
-    if description:
-        parts.append("来源简介已收录，原文可在仓库页核对。")
-    parts.append("以上信息来自来源字段，未经实测，不代表质量评价。")
+        facts.append(f"GitHub Star {stars:,}")
+    topic_text = "、".join(TOPIC_LABELS[t] for t in topics[:3] if t in TOPIC_LABELS)
+    if topic_text:
+        facts.append(f"归在{topic_text}方向")
+    if facts:
+        parts.append("、".join(facts) + "。")
     return "".join(parts)

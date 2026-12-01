@@ -24,3 +24,6 @@ apps/web/public/sitemap.xml
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# local deploy helper
+.srv.py
