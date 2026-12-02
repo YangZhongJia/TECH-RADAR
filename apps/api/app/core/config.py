@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     app_name: str = "tech-radar"
     api_prefix: str = "/api/v1"
-    secret_key: str = "dev-only-change-me"
+    secret_key: str = ""
     admin_username: str = "admin"
     admin_password: str = ""
     admin_password_hash: str = ""
@@ -49,6 +49,16 @@ class Settings(BaseSettings):
     llm_daily_budget_usd: float = 2.0
     enable_scheduler: bool = False
     extra: dict = Field(default_factory=dict)
+
+    @field_validator("secret_key")
+    @classmethod
+    def _require_secret_key(cls, value: str) -> str:
+        # No baked-in default: a value that lives in this public file would make
+        # session cookies forgeable. Production must supply its own, and a short
+        # key is rejected rather than silently accepted.
+        if value and len(value) < 32:
+            raise ValueError("SECRET_KEY must be at least 32 characters")
+        return value
 
     @field_validator("database_url")
     @classmethod
