@@ -3,7 +3,7 @@
 全球技术生态中文情报站。采集 GitHub、Hugging Face、Hacker News、arXiv、SWE-bench 的公开数据，
 整理成带来源、时间窗口与算法版本的情报；AI/规则生成的草稿必须经人工审核后才公开。
 
-**线上地址：<http://YOUR_SERVER_IP/>** ｜ 后台：<http://YOUR_SERVER_IP/admin/login>
+**线上地址：<https://www.chidan365.cn/>**
 
 - 后端：Python 3.12 + FastAPI + SQLAlchemy 2 + PostgreSQL 16 + Redis + Celery
 - 前端：Vue 3 + TypeScript + Vite + ECharts（自建设计系统，无 UI 框架依赖）
@@ -98,7 +98,7 @@ cp .env.example .env && vi .env           # SECRET_KEY / 两个密码 / PUBLIC_B
 sudo bash deploy/release.sh --seed        # 构建 + 迁移 + 种子 + 采集 + 启动
 ```
 
-访问 `http://<服务器IP>/`，后台 `http://<服务器IP>/admin/login`。
+访问 `https://<域名>/`。
 只有 `web`(nginx) 对外暴露；API 仅在内网，由 nginx 反代 `/api`。
 
 ## Docker Compose（本地或手动）
@@ -162,7 +162,7 @@ cd apps/api && .venv/Scripts/python.exe -m app.cli sitemap --output ../web/publi
 ./deploy/restore.sh <dump>         # 停写 → 恢复 → 迁移 → 起服务 → 健康检查
 ```
 
-后台入口 `/admin/login`（账号见 `ADMIN_USERNAME`）。审核队列、数据源启停与手动采集、任务记录、日报生成/发布、
+管理入口为 `/admin/login`（账号见 `ADMIN_USERNAME`，密码见 `ADMIN_PASSWORD`）。审核队列、数据源启停与手动采集、任务记录、日报生成/发布、
 审核日志均在后台可见；所有写操作二次确认并写入 `review_actions`。
 
 ## 测试
