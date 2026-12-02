@@ -16,7 +16,7 @@ import {
   recommendationLabel,
   relativeTime,
 } from '@/utils/format'
-import { t } from '@/utils/i18n'
+import { localeSignal, t } from '@/utils/i18n'
 
 const route = useRoute()
 const loading = ref(true)
@@ -97,7 +97,9 @@ const currentTopicKey = computed(() => project.value?.site_topics?.[0] ?? null)
 const topicMap = computed(() => new Map(topics.value.map((topic) => [topic.key, topic])))
 
 function topicLabel(key: string): string {
-  return topicMap.value.get(key)?.name_zh ?? key
+  const row = topicMap.value.get(key)
+  if (!row) return key
+  return localeSignal.value.startsWith('zh') ? row.name_zh : row.name_en || row.name_zh
 }
 
 const positioningText = computed(() => {
@@ -142,7 +144,7 @@ const targetUsers = computed(() => {
   const current = project.value
   if (!current) return []
   const out: string[] = []
-  const topicLabel = (key: string) => topicMap.value.get(key)?.name_zh ?? key
+
   for (const key of current.site_topics ?? []) {
     out.push(`${t('pd.audienceTopicPre')}${topicLabel(key)}${t('pd.audienceTopicPost')}`)
   }
@@ -156,7 +158,8 @@ const targetUsers = computed(() => {
 const scenarioList = computed(() =>
   (project.value?.site_topics ?? []).map((key) => {
     const info = topicMap.value.get(key)
-    return { key, label: info?.name_zh ?? key, desc: info?.description ?? null }
+    const label = info ? (localeSignal.value.startsWith('zh') ? info.name_zh : info.name_en || info.name_zh) : key
+    return { key, label, desc: info?.description ?? null }
   }),
 )
 

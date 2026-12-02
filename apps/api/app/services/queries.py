@@ -631,14 +631,25 @@ def daily_report_list(db: Session, limit: int = 30) -> list[DailyReportSummary]:
 
 def topics(db: Session) -> list[TopicOut]:
     from app.schemas.public import TopicOut
-    from app.services.normalization import SITE_TOPICS
+    from app.services.normalization import (
+        SITE_TOPICS,
+        TOPIC_DESCRIPTIONS_EN,
+        TOPIC_NAMES_EN,
+    )
 
     counts: dict[str, int] = {}
     for (site_topics,) in db.execute(select(Project.site_topics).where(*PUBLISHED_PROJECT)).all():
         for key in site_topics or []:
             counts[key] = counts.get(key, 0) + 1
     return [
-        TopicOut(key=key, name_zh=name, description=desc, count=counts.get(key, 0))
+        TopicOut(
+            key=key,
+            name_zh=name,
+            name_en=TOPIC_NAMES_EN.get(key, name),
+            description=desc,
+            description_en=TOPIC_DESCRIPTIONS_EN.get(key, desc),
+            count=counts.get(key, 0),
+        )
         for key, name, desc, _keywords in SITE_TOPICS
     ]
 

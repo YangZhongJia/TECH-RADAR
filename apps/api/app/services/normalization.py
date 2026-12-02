@@ -247,6 +247,47 @@ SITE_TOPICS: list[tuple[str, str, str, tuple[str, ...]]] = [
      ("runtime", "compiler", "kernel", "os", "vm", "wasm", "virtualization", "rust", "zig")),
 ]
 
+# English names and descriptions for the same topic keys. The tuple above is
+# the canonical definition; these two maps exist so the API can answer a
+# non-Chinese request without translating at runtime.
+TOPIC_NAMES_EN: dict[str, str] = {
+    "ai": "AI tools",
+    "agent-rag": "Agent / RAG",
+    "developer-tools": "Developer tools",
+    "mobile": "Mobile",
+    "self-hosted": "Self-hosted",
+    "data-engineering": "Data engineering",
+    "frontend": "Frontend",
+    "security": "Security",
+    "backend": "Backend",
+    "testing": "Testing and QA",
+    "ops": "Ops and SRE",
+    "database": "Databases",
+    "docs": "Docs and knowledge",
+    "design-ui": "Design and UI",
+    "multimedia": "Multimedia",
+    "system-runtime": "System and runtime",
+}
+
+TOPIC_DESCRIPTIONS_EN: dict[str, str] = {
+    "ai": "Open-source AI apps, LLMs, agents and RAG",
+    "agent-rag": "Agents, RAG, knowledge-base Q&A and AI workflows",
+    "developer-tools": "CLIs, SDKs, frameworks, debugging, testing and automation",
+    "mobile": "Android, iOS, cross-platform and mobile development",
+    "self-hosted": "Self-hostable services and private deployments",
+    "data-engineering": "ETL, pipelines, BI, analytics and visualisation",
+    "frontend": "UI frameworks, components, build tools and browser tooling",
+    "security": "Security tooling, auditing, scanning and hardening",
+    "backend": "Services, APIs, middleware and server-side frameworks",
+    "testing": "Test frameworks, runners and quality tooling",
+    "ops": "Monitoring, deployment, logging, CI/CD and SRE",
+    "database": "Databases, caches and data storage",
+    "docs": "Documentation sites, wikis, notes and content tools",
+    "design-ui": "Design systems, icons, component assets and design tooling",
+    "multimedia": "Image, audio, video, streaming and media processing",
+    "system-runtime": "Operating systems, runtimes, virtualisation and compilers",
+}
+
 TOPIC_LABELS: dict[str, str] = {key: name for key, name, _desc, _kw in SITE_TOPICS}
 TOPIC_DESCRIPTIONS: dict[str, str] = {key: desc for key, _name, desc, _kw in SITE_TOPICS}
 

@@ -30,3 +30,6 @@ apps/web/public/sitemap.xml
 
 # README screenshots are tracked; transient captures are not
 *.tar.gz
+
+# ad-hoc source snapshots pulled during development
+/*.json

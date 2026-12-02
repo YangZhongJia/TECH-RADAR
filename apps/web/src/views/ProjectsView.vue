@@ -7,7 +7,7 @@ import type { Category, ProjectCardData } from '@/types/api'
 import DataState from '@/components/DataState.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
 import { topicName } from '@/utils/topics'
-import { t } from '@/utils/i18n'
+import { localeSignal, t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,7 +36,14 @@ const sorts = [
   { key: 'updated', labelKey: 'projects.sortUpdated' },
 ]
 
-const topicOptions = ref<{ key: string; name_zh: string }[]>([])
+// Category rows carry both names; pick the one the reader asked for.
+function catName(row: { name_zh: string; name_en?: string }): string {
+  return localeSignal.value === 'zh-CN' || localeSignal.value === 'zh-TW'
+    ? row.name_zh
+    : row.name_en || row.name_zh
+}
+
+const topicOptions = ref<{ key: string; name_zh: string; name_en?: string }[]>([])
 
 const languageOptions = ref<{ key: string; name: string; count: number }[]>([])
 
@@ -150,7 +157,7 @@ function addToCompare(slug: string) {
         <input v-model="searchTerm" class="input" type="search" :placeholder="t('projects.searchPlaceholder')" style="flex: 1; min-width: 180px" />
         <select class="select" :value="category" :aria-label="t('projects.categoryFilter')" @change="updateQuery({ category: ($event.target as HTMLSelectElement).value || null })">
           <option value="">{{ t('common.allCategories') }}</option>
-          <option v-for="c in categoriesWithProjects" :key="c.key" :value="c.key">{{ c.name_zh }}（{{ c.count }}）</option>
+          <option v-for="c in categoriesWithProjects" :key="c.key" :value="c.key">{{ catName(c) }}（{{ c.count }}）</option>
         </select>
         <select class="select" :value="language" :aria-label="t('projects.languageFilter')" @change="updateQuery({ language: ($event.target as HTMLSelectElement).value || null })">
           <option value="">{{ t('common.allLanguages') }}</option>
@@ -158,7 +165,7 @@ function addToCompare(slug: string) {
         </select>
         <select class="select" :value="topic" :aria-label="t('projects.topicFilter')" @change="updateQuery({ topic: ($event.target as HTMLSelectElement).value || null })">
           <option value="">{{ t('common.allTopics') }}</option>
-          <option v-for="t in topicOptions" :key="t.key" :value="t.key">{{ t.name_zh }}</option>
+          <option v-for="t in topicOptions" :key="t.key" :value="t.key">{{ catName(t) }}</option>
         </select>
         <div class="tabs" style="margin-left: auto" role="group" :aria-label="t('common.sort')">
           <button

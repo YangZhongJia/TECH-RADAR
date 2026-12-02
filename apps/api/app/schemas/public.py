@@ -31,7 +31,9 @@ class SourceRef(BaseModel):
 class TopicOut(BaseModel):
     key: str
     name_zh: str
+    name_en: str = ""
     description: str
+    description_en: str = ""
     count: int
 
 

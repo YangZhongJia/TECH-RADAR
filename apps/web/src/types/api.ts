@@ -20,6 +20,7 @@ export interface SourceRef {
 export interface Topic {
   key: string
   name_zh: string
+  name_en?: string
   description: string
   count: number
 }
