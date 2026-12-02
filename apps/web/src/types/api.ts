@@ -396,14 +396,28 @@ export interface AnalyticsPath {
   views: number
 }
 
+export interface VisitorRowData {
+  ip: string | null
+  user_agent: string | null
+  is_bot: boolean
+  bot_reason: string | null
+  views: number
+  paths: number
+  first_seen_at: string
+  last_seen_at: string
+}
+
 export interface AdminAnalyticsData {
   today_visitors: number
   today_views: number
   yesterday_visitors: number
   last7_visitors: number
   last30_visitors: number
+  today_human: number
+  today_bot: number
   days: AnalyticsDay[]
   top_paths: AnalyticsPath[]
+  visitors: VisitorRowData[]
 }
 
 export interface ModelPriceEntry {

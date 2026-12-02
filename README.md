@@ -1,18 +1,57 @@
+<div align="center">
+
+简体中文 · [English](#english)
+
+<img src="docs/logo.svg" width="104" height="104" alt="TECH RADAR">
+
 # TECH RADAR
 
-全球技术生态中文情报站。采集 GitHub、Hugging Face、Hacker News、arXiv、SWE-bench 的公开数据，
-整理成带来源、时间窗口与算法版本的情报；AI/规则生成的草稿必须经人工审核后才公开。
+**把全球开源项目、AI 模型与社区讨论，整理成可核验的中文技术情报**
 
-**线上地址：<https://www.chidan365.cn/>**
+每天自动采集 GitHub · Hugging Face · Hacker News · arXiv · SWE-bench，
+每条都带来源、时间窗口与算法版本；AI 整理的草稿必须人工审核后才公开。
 
-- 后端：Python 3.12 + FastAPI + SQLAlchemy 2 + PostgreSQL 16 + Redis + Celery
-- 前端：Vue 3 + TypeScript + Vite + ECharts（自建设计系统，无 UI 框架依赖）
-- 布局：顶部横向导航（窄屏折叠为下拉面板）；深色 / 白天主题可切换并本地记忆
-- 图标：项目与模型使用来源自身的头像（GitHub `owner.png`、Hugging Face 组织 avatar），缺失时回退首字母
-- 多语言：界面支持 简体中文 / 繁體中文 / English / 日本語 / Русский / Tiếng Việt
-- 部署：Docker Compose + Nginx
+[![Live](https://img.shields.io/badge/线上-www.chidan365.cn-22d3ee?style=flat-square)](https://www.chidan365.cn/)
+[![Python](https://img.shields.io/badge/Python-3.12-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![Vue](https://img.shields.io/badge/Vue-3-42b883?style=flat-square&logo=vue.js&logoColor=white)](https://vuejs.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169e1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Locales](https://img.shields.io/badge/i18n-6%20languages-8b5cf6?style=flat-square)](#多语言)
+[![Tests](https://img.shields.io/badge/tests-31%20passing-3fb950?style=flat-square)](#测试)
+[![License](https://img.shields.io/badge/license-private-6e7681?style=flat-square)](#数据来源与合规)
 
-![首页](docs/screenshots/home-zh.png)
+[为什么做](#为什么做) · [界面](#界面) · [功能](#功能) · [多语言](#多语言) ·
+[架构](#架构) · [安装](#本地启动windows-已验证) · [部署](#部署到云服务器) ·
+[定时任务](#定时任务celery-beat-asia-shanghai) · [数据来源](#数据来源与合规)
+
+</div>
+
+---
+
+## 为什么做
+
+中文技术圈的信息是散的：项目在 GitHub，模型在 Hugging Face，讨论在 Hacker News，
+论文在 arXiv，基准成绩在各自的主页。想判断「过去一天发生了什么」，得开五个标签页，
+还得自己分辨哪些是炒作、哪些是真进展。
+
+TECH RADAR 把这些汇到一处，并且**把可信度写进页面**：每个数字都标注来源与采集时间，
+每个榜单都带算法版本与时间窗口，AI 生成的文字在通过人工审核前不会出现在公开页面。
+
+**不做的事**：不编造数据，不做未标注来源的排名，不把 AI 的推测当成事实。
+
+## 功能
+
+| 模块 | 做什么 |
+|---|---|
+| **每日情报** | 按 `Asia/Shanghai` 自然日汇总当日采集结果，分项目、讨论、论文三栏 |
+| **GitHub 项目** | 星标快照、24h/7d/30d 增长、按分类与语言筛选、项目对比 |
+| **AI Agent** | 编码类 Agent 的社区关注度榜，标注「关注度不等于能力」 |
+| **大模型** | Hugging Face 收录模型、下载量、许可证、SWE-bench 成绩 |
+| **Token 套餐榜** | 103 个国内外订阅套餐，按月费排序，标注官方来源与核验日期 |
+| **排行榜** | 六个榜单，每个都带算法版本、时间窗口与候选覆盖说明 |
+| **主题榜** | 16 个主题由关键词规则归类，只做分组，不做质量排序 |
+| **深度解读** | 从 README 生成项目定位、工作原理、适用场景、落地前需确认项 |
+| **后台审核** | 待审核队列、数据源启停、任务记录、日报生成、访客统计 |
 
 ## 界面
 
@@ -47,6 +86,36 @@
 - `Accept-Language` 或 `?lang=` 决定返回哪一列，缺省为中文
 - 界面切到 日本語 / Русский / Tiếng Việt 时，内容回退英文——比回退中文更可读
 - 卡片摘要按语言分别生成：中文列纯中文，英文列纯英文，产品名保留原文
+
+## 架构
+
+```mermaid
+flowchart LR
+  subgraph 采集
+    A1[GitHub] --> B[适配器]
+    A2[Hugging Face] --> B
+    A3[Hacker News] --> B
+    A4[arXiv] --> B
+    A5[SWE-bench] --> B
+  end
+
+  B --> C[原始数据]
+  C --> D[规范化与去重]
+  D --> E[(PostgreSQL)]
+
+  E --> F[规则引擎 / LLM]
+  F --> G[待审核草稿]
+  G -->|人工审核| H[已发布]
+
+  H --> I[公开 API]
+  I --> J[Vue 3 前端]
+  E --> K[Celery Beat 定时任务]
+```
+
+- **单体优先**：MVP 不拆微服务，采集、分析、审核、发布在同一个后端里解耦
+- **故障隔离**：每个数据源独立适配器，一个源失败不阻断其他源
+- **双列内容**：`description_zh` / `description_en` 各存一份，接口按请求语言返回单一语言
+- **审核闸门**：`in_review` 的内容不会出现在公开 API，只有 `published` 可读
 
 ## 目录
 
@@ -177,3 +246,34 @@ cd apps/web && npm run typecheck && npm run build
 GitHub REST API 与公开 trending 页面、Hugging Face Hub API、Hacker News Firebase API、arXiv API、
 SWE-bench 官方 experiments 仓库。仅采集公开数据，不绕过登录/验证码；摘要以转述为主并链接回原文。
 地球夜景影像来自 NASA Earth Observatory（公有领域，经 Wikimedia Commons 获取）。
+
+---
+
+<a id="english"></a>
+
+## English
+
+A Chinese-language intelligence site for the global developer ecosystem. It
+collects public data from GitHub, Hugging Face, Hacker News, arXiv and SWE-bench,
+then publishes Chinese summaries that always state their source, time window and
+algorithm version. AI-drafted text stays invisible until a human approves it.
+
+**Live: <https://www.chidan365.cn/>**
+
+| Layer | Stack |
+|---|---|
+| API | Python 3.12, FastAPI, SQLAlchemy 2, Alembic |
+| Storage | PostgreSQL 16, Redis |
+| Jobs | Celery worker + beat, timezone `Asia/Shanghai` |
+| Web | Vue 3, TypeScript, Vite, ECharts |
+| Deploy | Docker Compose behind Nginx and Caddy |
+
+The interface ships in six locales (简体中文, 繁體中文, English, 日本語, Русский,
+Tiếng Việt). Content exists in Chinese and English only; a reader on another
+locale gets the English copy rather than a mix of both.
+
+### What it refuses to do
+
+- No invented numbers: every figure links to the page it came from.
+- No unlabelled rankings: each list names its window, version and coverage.
+- No AI text without review: drafts wait for an operator before publication.

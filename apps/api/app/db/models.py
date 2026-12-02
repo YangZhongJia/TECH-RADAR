@@ -466,6 +466,13 @@ class PageView(Base):
     view_date: Mapped[date] = mapped_column(Date, nullable=False)
     path: Mapped[str] = mapped_column(String(300), nullable=False)
     visitor_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Who, and whether it was a person. The hash answers "how many"; these
+    # answer "was this real", which is the question an operator actually asks.
+    ip: Mapped[str | None] = mapped_column(String(64), index=True)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    is_bot: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    bot_reason: Mapped[str | None] = mapped_column(String(120))
+    country: Mapped[str | None] = mapped_column(String(8))
     hits: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

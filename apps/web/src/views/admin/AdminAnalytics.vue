@@ -49,6 +49,11 @@ const change = computed(() => {
   return Math.round(((d.today_visitors - d.yesterday_visitors) / d.yesterday_visitors) * 100)
 })
 
+function clockOf(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+}
+
 function shortDate(iso: string): string {
   const [, m, day] = iso.split('-')
   return `${Number(m)}/${Number(day)}`
@@ -77,6 +82,10 @@ function shortDate(iso: string): string {
           <div class="panel metric-card">
             <div class="metric-label">{{ t('analytics.todayVisitors') }}</div>
             <div class="metric-value">{{ formatNumber(data.today_visitors) }}</div>
+            <div class="metric-note">
+              {{ t('analytics.humanOf') }} {{ formatNumber(data.today_human) }}
+              · {{ formatNumber(data.today_bot) }} {{ t('analytics.botLabel') }}
+            </div>
             <div class="metric-note">
               {{ t('analytics.views') }} {{ formatNumber(data.today_views) }} {{ t('analytics.times') }}
               <span v-if="change !== null" :class="change >= 0 ? 'up' : 'down'">
@@ -149,6 +158,45 @@ function shortDate(iso: string): string {
               </tr>
               <tr v-if="!data.top_paths.length">
                 <td colspan="4" class="state" style="padding: 24px">{{ t('state.empty.title') }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" style="margin-top: var(--gap)">
+        <div class="panel-head">
+          <h2 class="panel-title">{{ t('analytics.visitorTitle') }}</h2>
+          <span class="panel-more">{{ t('analytics.visitorHint') }}</span>
+        </div>
+        <div class="panel-body" style="padding: 0">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 150px">{{ t('analytics.colIp') }}</th>
+                <th style="width: 90px">{{ t('analytics.colKind') }}</th>
+                <th>{{ t('analytics.colAgent') }}</th>
+                <th style="width: 70px; text-align: right">{{ t('analytics.colViews') }}</th>
+                <th style="width: 120px">{{ t('analytics.colLastSeen') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(row, index) in data.visitors" :key="`${row.ip}-${index}`">
+                <td class="path-cell">{{ row.ip || '—' }}</td>
+                <td>
+                  <span class="chip" :class="row.is_bot ? 'chip-bot' : 'chip-human'">
+                    {{ row.is_bot ? t('analytics.botLabel') : t('analytics.humanLabel') }}
+                  </span>
+                </td>
+                <td class="agent-cell">
+                  <span class="agent-text" :title="row.user_agent || ''">{{ row.user_agent || '—' }}</span>
+                  <span v-if="row.bot_reason" class="reason">{{ row.bot_reason }}</span>
+                </td>
+                <td style="text-align: right">{{ formatNumber(row.views) }}</td>
+                <td class="muted">{{ clockOf(row.last_seen_at) }}</td>
+              </tr>
+              <tr v-if="!data.visitors.length">
+                <td colspan="5" class="state" style="padding: 24px">{{ t('state.empty.title') }}</td>
               </tr>
             </tbody>
           </table>
@@ -272,5 +320,35 @@ function shortDate(iso: string): string {
 
 .muted {
   color: var(--muted-dim);
+}
+
+/* The verdict has to read at a glance: a crawler row must not look like a
+   reader row at a glance. */
+.chip-human {
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  color: var(--success);
+}
+
+.chip-bot {
+  background: color-mix(in srgb, var(--warning) 18%, transparent);
+  color: var(--warning);
+}
+
+.agent-cell {
+  max-width: 460px;
+}
+
+.agent-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.reason {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--warning);
 }
 </style>

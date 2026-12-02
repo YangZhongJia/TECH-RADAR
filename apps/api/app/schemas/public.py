@@ -461,14 +461,31 @@ class AnalyticsPath(BaseModel):
     views: int
 
 
+class VisitorRow(BaseModel):
+    """One visitor on one day, with the evidence behind the verdict."""
+
+    ip: str | None = None
+    user_agent: str | None = None
+    is_bot: bool
+    bot_reason: str | None = None
+    views: int
+    paths: int
+    first_seen_at: datetime
+    last_seen_at: datetime
+
+
 class AdminAnalytics(BaseModel):
     today_visitors: int
     today_views: int
     yesterday_visitors: int
     last7_visitors: int
     last30_visitors: int
+    # Split so "38 visitors" cannot hide how many were crawlers.
+    today_human: int = 0
+    today_bot: int = 0
     days: list[AnalyticsDay] = []
     top_paths: list[AnalyticsPath] = []
+    visitors: list[VisitorRow] = []
 
 
 class PageViewIn(BaseModel):

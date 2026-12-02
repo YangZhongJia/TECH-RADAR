@@ -48,6 +48,7 @@ from app.schemas.public import (
     SourcePatch,
     TaskDetail,
     TaskOut,
+    VisitorRow,
 )
 from app.services.jobs import build_daily_report, run_collection
 
@@ -650,6 +651,16 @@ def analytics(
     today_visitors, today_views = day_totals(today)
     yesterday_visitors, _ = day_totals(today - timedelta(days=1))
 
+    # "Visitors" mixes people with crawlers unless the two are counted apart.
+    today_human = int(
+        db.execute(
+            select(func.count(func.distinct(PageView.visitor_hash))).where(
+                PageView.view_date == today, PageView.is_bot.is_(False)
+            )
+        ).scalar_one()
+    )
+    today_bot = today_visitors - today_human
+
     def range_visitors(start_day):
         return int(
             db.execute(
@@ -684,6 +695,30 @@ def analytics(
         )
         .all()
     )
+    # Per-visitor detail for the day: one row per (visitor, day), with the
+    # address, the UA and the reason a crawler was flagged.
+    # Group by visitor alone: a browser that updates mid-day would otherwise
+    # appear as two people. The address and agent shown are the most recent
+    # ones seen, which is what an operator wants to judge.
+    visitor_rows = db.execute(
+        select(
+            PageView.visitor_hash,
+            func.max(PageView.ip).label("ip"),
+            func.max(PageView.user_agent).label("ua"),
+            # PostgreSQL has no max(boolean); any crawler hit marks the visitor.
+            func.bool_or(PageView.is_bot).label("is_bot"),
+            func.max(PageView.bot_reason).label("bot_reason"),
+            func.sum(PageView.hits),
+            func.count(func.distinct(PageView.path)),
+            func.min(PageView.first_seen_at),
+            func.max(PageView.last_seen_at),
+        )
+        .where(PageView.view_date == today)
+        .group_by(PageView.visitor_hash)
+        .order_by(func.sum(PageView.hits).desc())
+        .limit(300)
+    ).all()
+
     return envelope(
         request,
         AdminAnalytics(
@@ -692,7 +727,22 @@ def analytics(
             yesterday_visitors=yesterday_visitors,
             last7_visitors=range_visitors(today - timedelta(days=6)),
             last30_visitors=range_visitors(today - timedelta(days=29)),
+            today_human=today_human,
+            today_bot=today_bot,
             days=[AnalyticsDay(view_date=d, visitors=v, views=int(s or 0)) for d, v, s in day_rows],
             top_paths=[AnalyticsPath(path=p, visitors=v, views=int(s or 0)) for p, v, s in path_rows],
+            visitors=[
+                VisitorRow(
+                    ip=ip,
+                    user_agent=ua,
+                    is_bot=bool(bot),
+                    bot_reason=reason,
+                    views=int(views or 0),
+                    paths=int(paths or 0),
+                    first_seen_at=first,
+                    last_seen_at=last,
+                )
+                for _h, ip, ua, bot, reason, views, paths, first, last in visitor_rows
+            ],
         ),
     )

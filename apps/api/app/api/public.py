@@ -27,6 +27,7 @@ from app.schemas.public import (
     SubmissionOut,
 )
 from app.services import queries
+from app.services.visitors import classify, client_ip
 
 router = APIRouter()
 
@@ -434,10 +435,6 @@ def search(
 
 GITHUB_REPO_RE = re.compile(r"^https://github\.com/([\w.-]+)/([\w.-]+)/?$")
 
-# Crawlers that execute the SPA would otherwise inflate visitor counts.
-BOT_MARKERS = ("bot", "spider", "crawler", "headless", "lighthouse", "pingdom", "monitor")
-
-
 @router.post("/submissions", status_code=201)
 def create_submission(payload: SubmissionIn, request: Request, db: Session = Depends(get_db)):
     """Accept a suggested repository. Nothing is published; an operator triages it."""
@@ -467,20 +464,23 @@ def create_submission(payload: SubmissionIn, request: Request, db: Session = Dep
 def record_page_view(payload: PageViewIn, request: Request, db: Session = Depends(get_db)):
     """Record one public page render. The SPA calls this on every route change.
 
-    The visitor is a day-scoped salted hash of IP + user agent, so counting
-    distinct people per day needs no cookie and no long-lived identifier.
+    The row keeps the real address, the user agent and a verdict, so an operator
+    can audit the counter instead of trusting it. Crawlers are still recorded --
+    dropping them made "visitors" look clean while leaving no evidence of what
+    was excluded.
     """
     path = payload.path.split("?")[0][:300]
     if not path.startswith("/") or path.startswith(("/admin", "/api")):
         return Response(status_code=204)
-    ua = request.headers.get("user-agent", "").lower()
-    if any(marker in ua for marker in BOT_MARKERS):
-        return Response(status_code=204)
+
+    raw_ua = request.headers.get("user-agent", "")
+    ip = client_ip(request.headers.get("x-forwarded-for"), request.client.host if request.client else None)
+    is_bot, reason = classify(ip, raw_ua)
 
     now = datetime.now(UTC)
     day = now.astimezone(ZoneInfo(settings.timezone)).date()
-    raw = f"{settings.secret_key}|{day.isoformat()}|{request.client.host if request.client else ''}|{ua}"
-    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    # The hash stays the dedupe key: a person reading ten pages is one visitor.
+    digest = hashlib.sha256(f"{settings.secret_key}|{day.isoformat()}|{ip}|{raw_ua}".encode()).hexdigest()
 
     row = db.execute(
         select(PageView).where(
@@ -488,7 +488,18 @@ def record_page_view(payload: PageViewIn, request: Request, db: Session = Depend
         )
     ).scalar_one_or_none()
     if row is None:
-        db.add(PageView(view_date=day, path=path, visitor_hash=digest, hits=1))
+        db.add(
+            PageView(
+                view_date=day,
+                path=path,
+                visitor_hash=digest,
+                ip=ip,
+                user_agent=raw_ua[:500] or None,
+                is_bot=is_bot,
+                bot_reason=reason,
+                hits=1,
+            )
+        )
     else:
         row.hits += 1
         row.last_seen_at = now

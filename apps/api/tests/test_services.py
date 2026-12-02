@@ -271,3 +271,54 @@ def test_non_chinese_locales_read_english_content():
         assert pick("中文", None) == "中文"
     finally:
         set_language(None)
+
+
+def test_client_ip_ignores_spoofed_prefix():
+    """Only the hops we operate can be trusted.
+
+    A caller can send any `X-Forwarded-For` prefix; our own proxies append after
+    it. Reading the leftmost value would let anyone claim any address.
+    """
+    from app.services.visitors import client_ip
+
+    # Client forged 1.2.3.4; Caddy and nginx appended the real chain.
+    assert client_ip("1.2.3.4, 93.184.216.34, 10.0.0.1", "10.0.0.1") == "93.184.216.34"
+    # A single-hop chain (only nginx) still resolves.
+    assert client_ip("93.184.216.34, 10.0.0.1", "10.0.0.1") == "93.184.216.34"
+    # No header at all falls back to the peer.
+    assert client_ip(None, "93.184.216.34") == "93.184.216.34"
+    # Garbage in the header must not become the answer.
+    assert client_ip("not-an-ip, 93.184.216.34, 10.0.0.1", "10.0.0.1") == "93.184.216.34"
+
+
+def test_bot_verdict_flags_crawlers_and_spoofed_browsers():
+    from app.services.visitors import classify
+
+    chrome = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    )
+    assert classify("93.184.216.34", chrome) == (False, None)
+
+    # Known crawler names.
+    assert classify("93.184.216.34", "Mozilla/5.0 (compatible; Googlebot/2.1)")[0] is True
+    # Scripts that never render the SPA.
+    assert classify("93.184.216.34", "curl/8.4.0") == (True, "ua:http-client")
+    assert classify("93.184.216.34", "python-requests/2.31")[0] is True
+    # A UA claiming Chrome without Chrome's own token is spoofed.
+    assert classify("93.184.216.34", "Mozilla/5.0 chrome-lookalike-browser")[1] == "ua:spoofed-chrome"
+    # Empty or implausibly short agents are not browsers.
+    assert classify("93.184.216.34", "") == (True, "ua:empty")
+    assert classify("93.184.216.34", "Mozilla/5.0") == (True, "ua:short")
+
+
+def test_datacentre_and_private_addresses_are_not_readers():
+    from app.services.visitors import classify
+
+    chrome = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    )
+    assert classify("34.120.5.5", chrome) == (True, "ip:datacentre")
+    assert classify("192.168.1.10", chrome) == (True, "ip:private")
+    assert classify("93.184.216.34", chrome) == (False, None)
