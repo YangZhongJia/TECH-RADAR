@@ -75,13 +75,22 @@ class GitHubAdapter(SourceAdapter):
         notes: list[str] = []
         trending: list[dict[str, Any]] = []
         async with httpx.AsyncClient(timeout=httpx.Timeout(20.0), follow_redirects=True) as client:
+            # The trending page is HTML on github.com, which some networks resolve
+            # to a poisoned address and time out on, while api.github.com stays
+            # fast. Trending is a bonus: losing it must not take the search
+            # catalogue down with it, so each window degrades to a note.
             for window in ("daily", "weekly"):
-                response = await self._get(
-                    client,
-                    TRENDING_URL,
-                    params={"since": window},
-                    accept="text/html",
-                )
+                try:
+                    response = await self._get(
+                        client,
+                        TRENDING_URL,
+                        params={"since": window},
+                        accept="text/html",
+                        max_retries=0,
+                    )
+                except (httpx.TimeoutException, httpx.TransportError) as exc:
+                    notes.append(f"GitHub 趋势页（{window}）不可达：{type(exc).__name__}")
+                    continue
                 trending.extend(self._parse_trending(response.text, window))
 
             seen = {row["full_name"] for row in trending}

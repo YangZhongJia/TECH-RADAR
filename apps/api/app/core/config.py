@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     llm_base_url: str = ""
     llm_model: str = ""
+    # OpenCode Go requires a per-conversation id for routing and prompt caching;
+    # requests without it are rejected with MissingSessionID.
+    llm_session_header: str = "x-opencode-session"
 
     public_base_url: str = "http://localhost:5173"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

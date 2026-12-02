@@ -176,7 +176,6 @@ function addToCompare(slug: string) {
 
     <p v-if="!loading && !error && topic" class="chart-note" style="padding-top: 14px">
       {{ t('topic.growthNote') }}
-      <RouterLink class="inline-link" to="/methodology#growth">{{ t('topic.growthLink') }}</RouterLink>
     </p>
   </div>
 </template>

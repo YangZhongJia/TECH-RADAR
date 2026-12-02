@@ -53,6 +53,25 @@ install_error_handlers(app)
 
 
 @app.middleware("http")
+async def select_content_language(request: Request, call_next):
+    """Pick the copy language for this request.
+
+    `?lang=en` wins; otherwise the browser's Accept-Language decides. The value
+    lives in a context variable so serializers do not thread it through every
+    function signature.
+    """
+    from app.services.content_language import set_language
+
+    requested = request.query_params.get("lang")
+    if requested is None:
+        header = request.headers.get("accept-language", "")
+        # "en-US,en;q=0.9,zh;q=0.8" -- the first tag decides.
+        requested = header.split(",")[0].split(";")[0] if header else None
+    set_language(requested)
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def disable_api_caching(request: Request, call_next):
     """Responses carry no validator, so a browser may serve a stale JSON body
     from its heuristic cache long after collection has moved on. The data is

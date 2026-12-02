@@ -153,6 +153,133 @@ def write_sitemap(output: str) -> dict:
         db.close()
 
 
+
+def backfill_model_copy() -> int:
+    """Rewrite every model blurb in both languages from its stored fields.
+
+    No network and no LLM: the task, context window, counts and licence are all
+    already columns, so the nightly job can refresh this for free.
+    """
+    from app.db.models import AIModel
+    from app.services.normalization import model_description
+
+    db = SessionLocal()
+    written = 0
+    try:
+        for model in db.execute(select(AIModel)).scalars().all():
+            fields = dict(
+                display_name=model.display_name,
+                provider=model.provider,
+                category=model.category,
+                context_window=model.context_window,
+                downloads=model.downloads,
+                likes=model.likes,
+                license_name=model.license_name,
+                observation_score=float(model.observation_score)
+                if model.observation_score is not None
+                else None,
+            )
+            model.description_zh = model_description(language="zh", **fields)
+            model.description_en = model_description(language="en", **fields)
+            written += 1
+        db.commit()
+    finally:
+        db.close()
+    return written
+
+
+def enrich_descriptions(limit: int = 0, force: bool = False) -> dict:
+    """Rewrite project summaries so each one states what the project does.
+
+    With an LLM configured this produces a real Chinese functional summary; with
+    none it falls back to translating the source description. Projects whose
+    summary is already Chinese are skipped unless `force`, so a rerun only pays
+    for what is still missing.
+    """
+    from app.db.models import Agent, Project
+    from app.services.normalization import chinese_description, english_description
+
+    db = SessionLocal()
+    updated = 0
+    skipped = 0
+    try:
+        stmt = select(Project).order_by(Project.stars.desc().nullslast())
+        if limit:
+            stmt = stmt.limit(limit)
+        projects = db.execute(stmt).scalars().all()
+
+        # Each summary is one independent HTTP call, so the work runs on a small
+        # thread pool: serially, 240 rows took over two minutes and the CLI
+        # looked hung. The translation cache is shared, so parallelism only
+        # multiplies distinct texts, not total calls.
+        from concurrent.futures import ThreadPoolExecutor
+
+        pending = []
+        for project in projects:
+            current = project.one_liner_zh or ""
+            has_cjk = any("\u4e00" <= ch <= "\u9fff" for ch in current)
+            if has_cjk and not force:
+                skipped += 1
+                continue
+            pending.append((project, current))
+
+        def describe(project):
+            # A session is not thread-safe, so each worker opens its own. This
+            # keeps the translation cache working, which is the whole point of
+            # not paying for the same sentence twice.
+            from app.db.session import SessionLocal as _Session
+
+            worker_db = _Session()
+            try:
+                kwargs = dict(
+                    name=project.name,
+                    owner=project.owner,
+                    category_key=project.category_key,
+                    topics=project.site_topics or [],
+                    language=project.primary_language,
+                    license_spdx=project.license_spdx,
+                    stars=project.stars,
+                    description=project.description_original,
+                    db=worker_db,
+                )
+                text = chinese_description(**kwargs)[:200]
+                english = english_description(**kwargs)[:200]
+                worker_db.commit()
+                return text, english
+            finally:
+                worker_db.close()
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(describe, [p for p, _ in pending]))
+        for (project, current), (new, english) in zip(pending, results, strict=True):
+            if new != current:
+                project.one_liner_zh = new
+                project.one_liner_en = english
+                updated += 1
+        db.commit()
+
+        # Agents mirror their project summary.
+        agents = 0
+        for agent in db.execute(select(Agent)).scalars().all():
+            project = db.execute(select(Project).where(Project.slug == agent.slug)).scalar_one_or_none()
+            if project and agent.one_liner_zh != project.one_liner_zh:
+                agent.one_liner_zh = project.one_liner_zh
+                agent.description_zh = project.description_zh or project.one_liner_zh
+                agent.one_liner_en = project.one_liner_en
+                agent.description_en = project.description_en or project.one_liner_en
+                agents += 1
+        db.commit()
+        return {"updated": updated, "skipped": skipped, "agents": agents, "llm": _llm_on()}
+    finally:
+        db.close()
+
+
+def _llm_on() -> bool:
+    from app.services.ai import llm_available
+
+    return llm_available()
+
+
 def main(argv: list[str] | None = None) -> int:
     configure_logging()
     parser = argparse.ArgumentParser(prog="techradar")
@@ -169,9 +296,25 @@ def main(argv: list[str] | None = None) -> int:
     pub = sub.add_parser("publish-report", help="publish a draft report by date")
     pub.add_argument("--date", type=str, required=True)
     sub.add_parser("backfill", help="record a snapshot for every project")
+    deep = sub.add_parser("deep-analysis", help="generate long-form LLM analysis from each project's README")
+    deep.add_argument("--limit", type=int, default=0, help="0 = every project still missing a row")
+    deep.add_argument("--all", action="store_true", help="also regenerate projects that already have a row")
+    deep.add_argument("--workers", type=int, default=6, help="parallel README+LLM calls")
+    deep.add_argument(
+        "--stale-model",
+        action="store_true",
+        help="regenerate only rows written by a different model than the configured one",
+    )
+    enrich = sub.add_parser("enrich", help="regenerate Chinese descriptions, using the LLM when configured")
+    enrich.add_argument("--limit", type=int, default=0, help="0 = all projects")
+    enrich.add_argument("--force", action="store_true", help="also rewrite summaries that are already Chinese")
     approve = sub.add_parser("approve", help="operator review action: approve queued drafts")
     approve.add_argument("--limit", type=int, default=100)
     approve.add_argument("--reason", type=str, default="operator review")
+    sub.add_parser(
+        "backfill-model-copy",
+        help="regenerate model blurbs in both languages from stored fields (no LLM)",
+    )
     sub.add_parser("bootstrap", help="init-db + seed + collect all + rank + report")
     sitemap = sub.add_parser("sitemap", help="write sitemap.xml for published entities")
     sitemap.add_argument("--output", default="../web/public/sitemap.xml")
@@ -282,8 +425,9 @@ def main(argv: list[str] | None = None) -> int:
                         .limit(1)
                     ).scalar_one_or_none()
                     if project is not None and analysis is not None:
-                        project.description_zh = analysis.summary
-                        project.one_liner_zh = analysis.one_liner or (project.description_original or "")[:140]
+                        from app.services.normalization import sync_project_copy
+
+                        sync_project_copy(project, analysis, db)
                 db.add(
                     ReviewAction(
                         admin_user_id=operator.id if operator else None,
@@ -299,6 +443,27 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"approved": len(rows)}, ensure_ascii=False))
         finally:
             db.close()
+        return 0
+    if args.command == "deep-analysis":
+        from app.services.deep_analysis import run_batch
+
+        print(
+            json.dumps(
+                run_batch(
+                    args.limit,
+                    only_missing=not args.all,
+                    workers=args.workers,
+                    stale_model_only=args.stale_model,
+                ),
+                ensure_ascii=False,
+            )
+        )
+        return 0
+    if args.command == "backfill-model-copy":
+        print(json.dumps({"models": backfill_model_copy()}, ensure_ascii=False))
+        return 0
+    if args.command == "enrich":
+        print(json.dumps(enrich_descriptions(args.limit, args.force), ensure_ascii=False))
         return 0
     if args.command == "backfill":
         print(json.dumps({"snapshots": backfill_snapshots()}, ensure_ascii=False))
@@ -331,3 +496,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

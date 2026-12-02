@@ -19,6 +19,7 @@ from app.db.models import (
     ModelBenchmarkResult,
     Project,
     ProjectAnalysis,
+    ProjectAnalysisLong,
     ProjectRelease,
     ProjectSnapshot,
     RankingDefinition,
@@ -32,6 +33,7 @@ from app.schemas.public import (
     DailyReportOut,
     DailyReportSummary,
     DailySection,
+    DeepAnalysisOut,
     Freshness,
     IntelligenceCard,
     IntelligenceDetail,
@@ -51,6 +53,7 @@ from app.schemas.public import (
     TopicOut,
 )
 from app.services.avatars import model_avatar, project_avatar
+from app.services.content_language import pick
 from app.services.normalization import CATEGORY_LABELS
 
 SORT_WHITELIST = {
@@ -77,8 +80,8 @@ def project_card(project: Project, analysis: ProjectAnalysis | None = None, heat
         name=project.name,
         owner=project.owner,
         full_name=project.full_name,
-        one_liner_zh=project.one_liner_zh,
-        description_zh=project.description_zh,
+        one_liner_zh=pick(project.one_liner_zh, project.one_liner_en),
+        description_zh=pick(project.description_zh, project.description_en),
         category_key=project.category_key,
         primary_language=project.primary_language,
         topics=list(project.topics or []),
@@ -211,6 +214,9 @@ def get_project(db: Session, slug: str) -> ProjectDetail | None:
         risks.append("超过 180 天没有新的代码推送")
     if snapshot_count < 2:
         risks.append("历史快照不足 2 个，增长趋势暂不可用")
+    long_analysis = db.execute(
+        select(ProjectAnalysisLong).where(ProjectAnalysisLong.project_id == project.id)
+    ).scalar_one_or_none()
     detail = ProjectDetail(
         **project_card(project, analysis).model_dump(),
         open_issues=project.open_issues,
@@ -249,6 +255,23 @@ def get_project(db: Session, slug: str) -> ProjectDetail | None:
             ai_generated=analysis.model_provider != "rule",
         )
         if analysis
+        else None,
+        deep_analysis=DeepAnalysisOut(
+            positioning=long_analysis.positioning,
+            problem_solved=long_analysis.problem_solved,
+            how_it_works=long_analysis.how_it_works,
+            key_features=list(long_analysis.key_features or []),
+            use_cases=list(long_analysis.use_cases or []),
+            target_users=list(long_analysis.target_users or []),
+            strengths=list(long_analysis.strengths or []),
+            limitations=list(long_analysis.limitations or []),
+            adoption_notes=list(long_analysis.adoption_notes or []),
+            getting_started=long_analysis.getting_started,
+            model_name=long_analysis.model_name,
+            prompt_version=long_analysis.prompt_version,
+            generated_at=long_analysis.generated_at,
+        )
+        if long_analysis
         else None,
         evidence=[_source_ref("GitHub", project.repository_url, project.last_seen_at)],
         risks=risks,
@@ -290,8 +313,8 @@ def agent_out(agent: Agent) -> AgentOut:
         name=agent.name,
         agent_type=agent.agent_type,
         category=agent.category,
-        one_liner_zh=agent.one_liner_zh,
-        description_zh=agent.description_zh,
+        one_liner_zh=pick(agent.one_liner_zh, agent.one_liner_en),
+        description_zh=pick(agent.description_zh, agent.description_en),
         repository_url=agent.repository_url,
         official_url=agent.official_url,
         underlying_model=agent.underlying_model,
@@ -315,7 +338,7 @@ def model_out(model: AIModel) -> ModelOut:
         open_weights=model.open_weights,
         license_name=model.license_name,
         context_window=model.context_window,
-        description_zh=model.description_zh,
+        description_zh=pick(model.description_zh, model.description_en),
         release_date=model.release_date,
         official_url=model.official_url,
         observation_score=float(model.observation_score) if model.observation_score is not None else None,
@@ -362,8 +385,8 @@ def intelligence_card(
 ) -> IntelligenceCard:
     return IntelligenceCard(
         slug=item.slug,
-        title=item.title,
-        summary=item.summary,
+        title=pick(item.title, item.title_en),
+        summary=pick(item.summary, item.summary_en),
         category=item.category,
         tags=list(item.tags or []),
         item_type=item.item_type,
@@ -431,7 +454,7 @@ def intelligence_detail(db: Session, slug: str) -> IntelligenceDetail | None:
     icons = entity_icons(db, [item])
     slug, avatar = icons.get(item.entity_id, (None, None))
     card = intelligence_card(item, slug, avatar)
-    return IntelligenceDetail(**card.model_dump(), body_md=item.body_md)
+    return IntelligenceDetail(**card.model_dump(), body_md=pick(item.body_md, item.body_md_en))
 
 
 def ranking_out(db: Session, definition: RankingDefinition, period: str | None = None) -> RankingOut:
@@ -505,7 +528,6 @@ def ranking_out(db: Session, definition: RankingDefinition, period: str | None =
         window_key=definition.window_key,
         methodology_version=definition.methodology_version,
         description=definition.description,
-        weights={k: float(v) for k, v in (definition.weights or {}).items()},
         calculated_at=latest.calculated_at if latest else None,
         window_start=latest.window_start if latest else None,
         window_end=latest.window_end if latest else None,
@@ -574,8 +596,8 @@ def daily_report(db: Session, report_date: date | None) -> DailyReportOut | None
     return DailyReportOut(
         report_date=report.report_date,
         timezone=report.timezone,
-        title=report.title,
-        intro=report.intro,
+        title=pick(report.title, report.title_en),
+        intro=pick(report.intro, report.intro_en),
         highlights=list(report.highlights or []),
         stats=dict(report.stats or {}),
         status=report.status,
@@ -598,7 +620,10 @@ def daily_report_list(db: Session, limit: int = 30) -> list[DailyReportSummary]:
     )
     return [
         DailyReportSummary(
-            report_date=r.report_date, title=r.title, status=r.status, published_at=r.published_at
+            report_date=r.report_date,
+            title=pick(r.title, r.title_en),
+            status=r.status,
+            published_at=r.published_at,
         )
         for r in rows
     ]
@@ -640,6 +665,48 @@ def categories(db: Session) -> list[CategoryOut]:
     ]
 
 
+def _collection_scale(db: Session) -> tuple[int, int, str]:
+    """How much is being watched: source count, runs today, and the cadence.
+
+    The cadence is read from the beat schedule itself, not from observed run
+    gaps: a restart leaves uneven gaps that made the hero claim a frequency the
+    system never had.
+    """
+    from app.db.models import CollectionRun
+    from app.tasks import celery_app
+
+    sources_total = int(
+        db.execute(select(func.count()).select_from(DataSource).where(DataSource.enabled.is_(True))).scalar_one()
+    )
+    day_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    runs_today = int(
+        db.execute(
+            select(func.count()).select_from(CollectionRun).where(CollectionRun.started_at >= day_start)
+        ).scalar_one()
+    )
+    # Celery expands crontab sets before we see them, so the tightest cadence is
+    # read from the smallest gap between the sorted hours of each collect task.
+    fastest_minutes = 24 * 60
+    for key, entry in (celery_app.conf.beat_schedule or {}).items():
+        if not key.startswith("collect-"):
+            continue
+        spec = entry.get("schedule")
+        hours = sorted(getattr(spec, "hour", set()) or {})
+        minutes = sorted(getattr(spec, "minute", set()) or {})
+        if not hours:
+            continue
+        if len(hours) == 24:
+            gaps = [b - a for a, b in zip(minutes, minutes[1:], strict=False)]
+            step = min(gaps) if gaps else 60
+        else:
+            gaps = [b - a for a, b in zip(hours, hours[1:], strict=False)]
+            step = min(gaps) * 60 if gaps else 24 * 60
+        fastest_minutes = min(fastest_minutes, step)
+    # The cadence is a number, not a sentence: each locale renders its own
+    # wording, so an English page never shows "最快每 30 分钟 per sync".
+    return sources_total, runs_today, fastest_minutes
+
+
 def overview(db: Session) -> OverviewOut:
     now = datetime.now(UTC)
     report = db.execute(
@@ -672,6 +739,12 @@ def overview(db: Session) -> OverviewOut:
     agents_total = int(
         db.execute(select(func.count()).select_from(Agent).where(Agent.status == "published")).scalar_one()
     )
+    # Sum of stars, not an estimate: a reader comparing this figure to GitHub
+    # must get the same number the rows add up to.
+    total_stars = int(
+        db.execute(select(func.coalesce(func.sum(Project.stars), 0)).where(*PUBLISHED_PROJECT)).scalar_one()
+    )
+    collection_scale = _collection_scale(db)
 
     metrics = [
         MetricCard(label="已收录项目", value=projects_total, delta_pct=None, window="全量", updated_at=now),
@@ -761,6 +834,10 @@ def overview(db: Session) -> OverviewOut:
             last_collected_at=db.execute(select(func.max(DataSource.last_success_at))).scalar_one(),
             published_intelligence=published_intelligence_count,
             window_note="24 小时为滚动窗口；日报窗口为北京时间自然日 00:00–24:00。",
+            total_stars=total_stars,
+            sync_interval_minutes=collection_scale[2],
+            sources_watched=collection_scale[0],
+            runs_today=collection_scale[1],
         ),
         metrics=metrics,
         highlights=highlights,
@@ -901,4 +978,159 @@ def benchmark_leaderboard(db: Session, key: str) -> dict | None:
             if entries
         ],
         "note": "仅在同一 benchmark 与同一 agent 配置内排序；不同配置的结果不可直接横向比较。",
+    }
+
+
+def model_price_board(
+    db: Session,
+    *,
+    provider: str | None = None,
+    q: str | None = None,
+    limit: int = 60,
+) -> dict[str, Any]:
+    """Cheapest token plans by blended cost, plus the facets to filter by.
+
+    Blended cost assumes a 3:1 input:output mix, which is roughly what a chat
+    session costs. Ranking on input price alone would crown models that charge
+    heavily for output, so the blend is what the board sorts on.
+    """
+    from app.db.models import ModelPrice
+
+    stmt = select(ModelPrice)
+    if provider:
+        stmt = stmt.where(ModelPrice.provider == provider)
+    if q:
+        needle = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(ModelPrice.display_name.ilike(needle), ModelPrice.model_key.ilike(needle))
+        )
+    total = int(db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one())
+    rows = (
+        db.execute(stmt.order_by(ModelPrice.blended_cost_per_million.asc(), ModelPrice.display_name).limit(limit))
+        .scalars()
+        .all()
+    )
+    providers = [
+        r[0]
+        for r in db.execute(
+            select(ModelPrice.provider).distinct().order_by(ModelPrice.provider)
+        ).all()
+    ]
+    observed = db.execute(select(func.max(ModelPrice.observed_at))).scalar_one_or_none()
+
+    def out(row: Any) -> dict[str, Any]:
+        return {
+            "model_key": row.model_key,
+            "display_name": row.display_name,
+            "provider": row.provider,
+            "input_cost_per_million": float(row.input_cost_per_million),
+            "output_cost_per_million": float(row.output_cost_per_million),
+            "blended_cost_per_million": float(row.blended_cost_per_million),
+            "context_window": row.context_window,
+            "max_output_tokens": row.max_output_tokens,
+            "supports_function_calling": row.supports_function_calling,
+            "supports_vision": row.supports_vision,
+            "source": row.source,
+        }
+
+    return {
+        "entries": [out(r) for r in rows],
+        "providers": providers,
+        "families": [],
+        "total": total,
+        "observed_at": observed,
+        "blend_note": "按 3:1 的输入/输出 token 比例折算每百万 token 成本，单位为美元；"
+        "均为各厂商公开标价，不含折扣与批处理价。",
+    }
+
+
+def coding_plan_board(
+    db: Session,
+    *,
+    region: str | None = None,
+    category: str | None = None,
+    q: str | None = None,
+    limit: int = 200,
+) -> dict[str, Any]:
+    """Subscription plans ranked by monthly price.
+
+    This is a different question from the per-token board: a plan is a flat fee
+    for a bundled allowance, so the only honest ordering is what it costs per
+    month. Allowances differ in shape (dollars, credits, messages), which is why
+    each row carries the vendor's own wording instead of a computed "value".
+    """
+    from app.db.models import CodingPlan
+
+    stmt = select(CodingPlan)
+    if region:
+        stmt = stmt.where(CodingPlan.region == region)
+    if category:
+        stmt = stmt.where(CodingPlan.category == category)
+    if q:
+        needle = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                CodingPlan.vendor_name.ilike(needle),
+                CodingPlan.plan_name.ilike(needle),
+                CodingPlan.included.ilike(needle),
+            )
+        )
+    total = int(db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one())
+    # Group by vendor, then order the groups by their cheapest tier. Sorting by
+    # price alone scattered one vendor's tiers down the whole board, which made
+    # it impossible to compare a vendor against itself.
+    cheapest = (
+        select(CodingPlan.vendor_id, func.min(CodingPlan.price_usd).label("floor_price"))
+        .group_by(CodingPlan.vendor_id)
+        .subquery()
+    )
+    rows = (
+        db.execute(
+            stmt.join(cheapest, cheapest.c.vendor_id == CodingPlan.vendor_id).order_by(
+                cheapest.c.floor_price.asc(),
+                CodingPlan.vendor_name.asc(),
+                CodingPlan.price_usd.asc(),
+                CodingPlan.plan_name.asc(),
+            ).limit(limit)
+        )
+        .scalars()
+        .all()
+    )
+    categories = [
+        r[0]
+        for r in db.execute(
+            select(CodingPlan.category).where(CodingPlan.category.is_not(None)).distinct().order_by(CodingPlan.category)
+        ).all()
+    ]
+    observed = db.execute(select(func.max(CodingPlan.observed_at))).scalar_one_or_none()
+    verified = db.execute(select(func.max(CodingPlan.verified_at))).scalar_one_or_none()
+
+    return {
+        "entries": [
+            {
+                "vendor_id": row.vendor_id,
+                "vendor_name": row.vendor_name,
+                "plan_name": row.plan_name,
+                "region": row.region,
+                "category": row.category,
+                "price_usd": float(row.price_usd),
+                "price_original": row.price_original,
+                "billing": row.billing,
+                "included": row.included,
+                "limits": row.limits,
+                "overage": row.overage,
+                "reset": row.reset,
+                "notes": row.notes,
+                "free_tier": row.free_tier,
+                "source_url": row.source_url,
+                "vendor_domain": row.vendor_domain,
+                "verified_at": row.verified_at,
+            }
+            for row in rows
+        ],
+        "categories": categories,
+        "regions": ["global", "cn"],
+        "total": total,
+        "observed_at": observed,
+        "verified_at": verified,
     }

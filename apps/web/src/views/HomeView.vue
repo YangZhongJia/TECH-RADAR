@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRefreshOnVisible } from '@/composables/useRefreshOnVisible'
+import { useTilt } from '@/composables/useTilt'
 import { RouterLink, useRouter } from 'vue-router'
 import type { EChartsCoreOption } from 'echarts/core'
 import { api, ApiError } from '@/api/client'
@@ -20,14 +21,27 @@ import {
   formatCompact,
   formatDate,
   formatDelta,
+  formatNumber,
   relativeTime,
 } from '@/utils/format'
 
 const router = useRouter()
+// The hero banner reacts to the pointer like a weighted plate. Only transform
+// and one CSS custom property are written, so the card never reflows.
+const heroRef = ref<HTMLElement | null>(null)
+useTilt(heroRef, { maxTilt: 7, lift: 8 })
 const loading = ref(true)
 const error = ref<string | null>(null)
 const data = ref<OverviewData | null>(null)
 const trendRange = ref<'24h' | '7d' | '30d'>('24h')
+
+// Cadence wording lives per locale; the API only reports the minute count.
+const syncCadence = computed(() => {
+  const minutes = data.value?.freshness?.sync_interval_minutes ?? 0
+  if (!minutes) return t('home.statSyncFallback')
+  if (minutes >= 60) return t('home.statSyncHours').replace('{n}', String(Math.round(minutes / 60)))
+  return t('home.statSyncMinutes').replace('{n}', String(minutes))
+})
 const trend = ref<{ labels: string[]; series: { key: string; name: string; values: number[] }[]; note: string } | null>(null)
 const rankingTab = ref<string>('github_24h')
 const topics = ref<Topic[]>([])
@@ -152,7 +166,8 @@ function addToCompare(slug: string) {
     <DataState v-if="loading" state="loading" />
     <DataState v-else-if="error" state="error" :message="error" />
     <template v-else-if="data">
-      <section class="hero">
+      <section ref="heroRef" class="hero tilt">
+        <div class="hero-glow" aria-hidden="true"></div>
         <div class="hero-media" aria-hidden="true">
           <picture>
             <source srcset="/media/earth.webp" type="image/webp" />
@@ -177,27 +192,25 @@ function addToCompare(slug: string) {
               <RouterLink class="btn btn-ghost" to="/rankings">{{ t('home.ctaRankings') }}</RouterLink>
             </div>
           </div>
-          <aside class="hero-side" :aria-label="t('home.heroSideAria')">
-            <div class="hero-side-head">
-              <span>{{ t('home.heroSideTitle') }}</span>
-              <span>{{ relativeTime(data.updated_at) }}</span>
+          <aside class="hero-stats" :aria-label="t('home.heroSideAria')">
+            <div class="hero-stat">
+              <strong class="hero-stat-value">{{ formatNumber(data.metrics[0]?.value ?? 0) }}</strong>
+              <span class="hero-stat-label">{{ t('home.statProjects') }}</span>
             </div>
-            <div class="hero-side-row">
-              <span>{{ t('home.published') }}</span>
-              <strong>{{ formatCompact(data.freshness.published_intelligence) }}</strong>
+            <div class="hero-stat">
+              <strong class="hero-stat-value">{{ formatNumber(data.freshness.total_stars) }}</strong>
+              <span class="hero-stat-label">{{ t('home.statStars') }}</span>
             </div>
-            <div class="hero-side-row">
-              <span>{{ t('home.window') }}</span>
-              <strong style="font-size: 12px; font-family: var(--font-sans)">Asia/Shanghai</strong>
+            <div class="hero-stat">
+              <strong class="hero-stat-value">{{ data.freshness.sources_watched }}</strong>
+              <span class="hero-stat-label">{{ t('home.statSources') }}</span>
             </div>
-            <div class="hero-side-row" style="border-top: 1px solid var(--border); padding-top: 8px">
-              <span>{{ t('home.sourceStatus') }}</span>
-              <strong style="font-size: 12.5px">{{ data.freshness.sources_healthy }}/{{ data.freshness.sources_total }}</strong>
-            </div>
-            <div class="hero-side-row">
-              <span>{{ t('home.lastCollected') }}</span>
-              <strong style="font-size: 11.5px; font-family: var(--font-sans); color: var(--muted)">{{ relativeTime(data.freshness.last_collected_at) }}</strong>
-            </div>
+            <p class="hero-stat-foot">
+              <span class="hero-pulse" aria-hidden="true"></span>
+              <span>{{ t('home.statRuns') }} <b>{{ formatNumber(data.freshness.runs_today) }}</b></span>
+              <span class="hero-stat-sep" aria-hidden="true">·</span>
+              <span>{{ syncCadence }}</span>
+            </p>
           </aside>
         </div>
       </section>
@@ -295,7 +308,7 @@ function addToCompare(slug: string) {
                 </span>
               </RouterLink>
               <p class="chart-note">
-                {{ rankingName(activeRanking.key, activeRanking.name) }} {{ t('home.rankMeta').replace('{version}', activeRanking.methodology_version) }}
+                {{ rankingName(activeRanking.key, activeRanking.name) }} {{ t('home.rankMeta') }}
                 {{ formatDate(activeRanking.calculated_at, true) }}
               </p>
             </div>

@@ -113,3 +113,161 @@ def test_ai_output_validation_rejects_unknown_labels_and_bad_urls():
     assert out["recommendation_label"] == "needs_review"
     assert [c["source_url"] for c in out["claims"]] == ["https://github.com/a/b"]
     assert out["categories"] == [{"key": "testing", "confidence": 0.7}]
+
+
+def test_bilingual_source_yields_one_language_per_column():
+    """A source that ships both languages must not put both in one column.
+
+    Upstream READMEs commonly carry "English sentence 中文句子" with no
+    separator, and publishing that verbatim made every card bilingual.
+    """
+    from app.services.translate import to_chinese, to_english
+
+    mixed = (
+        "An open-source knowledge workspace "
+        "开源、隐私优先、自托管的知识工作空间，让人与智能体在此协作"
+    )
+    zh = to_chinese(None, mixed)
+    en = to_english(None, mixed)
+
+    assert zh == "开源、隐私优先、自托管的知识工作空间，让人与智能体在此协作"
+    assert en == "An open-source knowledge workspace"
+    assert not any(ch.isascii() and ch.isalpha() for ch in zh)
+    assert not any("\u4e00" <= ch <= "\u9fff" for ch in en)
+
+
+def test_pipe_separated_bilingual_keeps_chinese_half_only():
+    from app.services.translate import to_chinese
+
+    assert to_chinese(None, "AutoClip|The open-source OpusClip alternative") == ""
+
+
+def test_units_stay_attached_when_stripping_the_other_script():
+    """`64M` must survive as a unit; a one-letter latin run is not English."""
+    from app.services.translate import to_english
+
+    assert to_english(
+        None, "两小时从 0 训出你的 64M 大模型。Train your own 64M LLM from scratch in 2 hours."
+    ) == "Train your own 64M LLM from scratch in 2 hours."
+
+
+def test_content_language_pick_never_crosses_languages():
+    from app.services.content_language import pick, set_language
+
+    try:
+        set_language("en")
+        assert pick("中文", "English") == "English"
+        # Rows collected before the English column existed still show Chinese.
+        assert pick("中文", None) == "中文"
+        set_language("zh")
+        assert pick("中文", "English") == "中文"
+        assert pick(None, "English") == "English"
+    finally:
+        set_language(None)
+
+
+def test_project_description_falls_back_to_template_not_english():
+    """With no translator and an English-only source, the Chinese column gets a
+    Chinese template -- never the English sentence."""
+    from app.services.normalization import chinese_description
+
+    text = chinese_description(
+        name="tool",
+        owner="someone",
+        category_key="developer_tools",
+        topics=["ai-agent"],
+        language="Go",
+        license_spdx="MIT",
+        stars=10,
+        description="A CLI that formats code.",
+        db=None,
+    )
+    assert "是一个开发工具方向的 GitHub 开源项目" in text
+    assert "A CLI that formats code" not in text
+
+
+def test_model_blurb_is_rule_based_and_single_language():
+    """Model copy must come from stored fields alone: no translator, no mixed
+    script, and the same numbers in both languages."""
+    from app.services.normalization import model_description
+
+    fields = dict(
+        display_name="Llama-3.1-70B",
+        provider="Meta",
+        category="text-generation",
+        context_window=131072,
+        downloads=48213,
+        likes=1204,
+        license_name="llama3.1",
+        observation_score=None,
+    )
+    zh = model_description(language="zh", **fields)
+    en = model_description(language="en", **fields)
+
+    assert "131,072" in zh and "48,213" in zh and "llama3.1" in zh
+    assert "131,072" in en and "48,213" in en and "llama3.1" in en
+    assert not any(ch.isascii() and ch.isalpha() for ch in zh.replace("Llama-3.1-70B", "").replace("Meta", "").replace("llama3.1", "").replace("token", ""))
+    assert not any("\u4e00" <= ch <= "\u9fff" for ch in en)
+
+
+def test_model_blurb_omits_missing_fields_instead_of_printing_none():
+    from app.services.normalization import model_description
+
+    text = model_description(
+        language="en",
+        display_name="M",
+        provider="P",
+        category="text-generation",
+        context_window=None,
+        downloads=None,
+        likes=None,
+        license_name=None,
+        observation_score=None,
+    )
+    assert "None" not in text and "null" not in text
+    assert text.startswith("M by P is built for text generation")
+
+
+def test_product_names_survive_while_foreign_sentences_are_dropped():
+    """The rule that separates the two languages must not eat proper nouns.
+
+    "面向 Claude Code 的图表设计" is one Chinese sentence containing a name; a
+    per-run split would leave "面向的图表设计". "An open-source workspace 开源的知识
+    工作空间" is two sentences glued together, and there the split is right.
+    """
+    from app.services.translate import _keep_script
+
+    assert (
+        _keep_script("面向 Claude Code、GitHub Copilot 和 Cursor 的图表设计。", "zh")
+        == "面向 Claude Code、GitHub Copilot 和 Cursor 的图表设计。"
+    )
+    assert (
+        _keep_script("An open-source knowledge workspace 开源、隐私优先的知识工作空间", "zh")
+        == "开源、隐私优先的知识工作空间"
+    )
+    assert (
+        _keep_script("An open-source knowledge workspace 开源、隐私优先的知识工作空间", "en")
+        == "An open-source knowledge workspace"
+    )
+
+
+def test_non_chinese_locales_read_english_content():
+    """Only zh and en copy exists, so a ja/ru/vi reader gets English.
+
+    Falling back to Chinese left the Japanese page with a Japanese heading and
+    Chinese cards underneath, which is worse than consistent English.
+    """
+    from app.services.content_language import pick, set_language
+
+    try:
+        for code in ("ja", "ru", "vi", "en-US", "de"):
+            set_language(code)
+            assert pick("中文", "English") == "English", code
+        for code in ("zh", "zh-CN", "zh-TW", "cn"):
+            set_language(code)
+            assert pick("中文", "English") == "中文", code
+        # A missing English column still falls back to what exists.
+        set_language("ja")
+        assert pick("中文", None) == "中文"
+    finally:
+        set_language(None)

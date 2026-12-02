@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import BackToTop from '@/components/BackToTop.vue'
 import SearchDialog from '@/components/SearchDialog.vue'
 import LanguageMenu from '@/components/LanguageMenu.vue'
-import { localeSignal, t } from '@/utils/i18n'
+import { locales, localeSignal, setLocale, t } from '@/utils/i18n'
 import { applyTheme, readTheme, type Theme } from '@/utils/theme'
 
 const route = useRoute()
@@ -19,12 +20,14 @@ const nav = [
   { to: '/projects', label: 'nav.projects', fallback: 'GitHub 项目', icon: 'github' },
   { to: '/agents', label: 'nav.agents', fallback: 'AI Agent', icon: 'bot' },
   { to: '/models', label: 'nav.models', fallback: '大模型', icon: 'chip' },
+  { to: '/token-plans', label: 'nav.tokenPlans', fallback: 'Token 价格榜', icon: 'coins' },
   { to: '/projects?category=developer_tools', label: 'nav.devTest', fallback: '开发与测试', icon: 'wrench', match: 'developer_tools' },
   { to: '/projects?category=product_design', label: 'nav.productDesign', fallback: '产品设计', icon: 'pen', match: 'product_design' },
   { to: '/compare', label: 'nav.compare', fallback: '项目对比', icon: 'columns' },
-  { to: '/methodology', label: 'nav.methodology', fallback: '算法与口径', icon: 'info' },
   { to: '/submit', label: 'nav.submit', fallback: '提交项目', icon: 'plus' },
 ]
+
+const activeLocale = computed(() => localeSignal.value)
 
 const today = computed(() =>
   new Intl.DateTimeFormat(localeSignal.value, {
@@ -94,6 +97,7 @@ onMounted(() => {
             <svg v-else-if="item.icon === 'trophy'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z" /><path d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3" stroke-linecap="round" /><path d="M12 13v4M9 20h6" stroke-linecap="round" /></svg>
             <svg v-else-if="item.icon === 'github'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 19c-4 1.2-4-2-5.5-2.5M15 21v-3.3a3 3 0 0 0-.8-2.3c2.6-.3 5.3-1.3 5.3-5.9a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.3 2.8 5.3 3.1 5.3 3.1a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 3.9 9.5c0 4.5 2.7 5.6 5.3 5.9a3 3 0 0 0-.8 2.3V21" stroke-linecap="round" stroke-linejoin="round" /></svg>
             <svg v-else-if="item.icon === 'bot'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 4v4M8.5 13h.01M15.5 13h.01" stroke-linecap="round" /><path d="M9.5 16.5h5" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'coins'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="7" rx="7" ry="3" /><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7" /><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5" /></svg>
             <svg v-else-if="item.icon === 'chip'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M10 3v3M14 3v3M10 18v3M14 18v3M3 10h3M3 14h3M18 10h3M18 14h3" stroke-linecap="round" /></svg>
             <svg v-else-if="item.icon === 'grid'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>
             <svg v-else-if="item.icon === 'columns'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="7.5" height="14" rx="1.5" /><rect x="13" y="5" width="7.5" height="14" rx="1.5" /></svg>
@@ -177,12 +181,28 @@ onMounted(() => {
             </ul>
           </div>
           <div>
-            <h4>{{ t('shell.footNotes') }}</h4>
+            <h4>{{ t('shell.footServices') }}</h4>
             <ul>
-              <li><RouterLink to="/methodology">{{ t('shell.footMethod') }}</RouterLink></li>
-              <li><RouterLink to="/search">{{ t('shell.footSearch') }}</RouterLink></li>
+              <li><RouterLink to="/about">{{ t('shell.svcAbout') }}</RouterLink></li>
               <li><RouterLink to="/about#sources">{{ t('shell.footCompliance') }}</RouterLink></li>
+              <li><RouterLink to="/about#terms">{{ t('shell.svcTerms') }}</RouterLink></li>
+              <li><RouterLink to="/about#privacy">{{ t('shell.svcPrivacy') }}</RouterLink></li>
               <li><RouterLink to="/about#contact">{{ t('shell.footContact') }}</RouterLink></li>
+              <li><RouterLink to="/submit">{{ t('shell.svcFeedback') }}</RouterLink></li>
+              <li><a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">{{ t('shell.svcSitemap') }}</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4>{{ t('lang.label') }}</h4>
+            <ul>
+              <li v-for="option in locales" :key="option.code">
+                <a
+                  href="#"
+                  :class="{ 'is-current': option.code === activeLocale }"
+                  :aria-current="option.code === activeLocale ? 'true' : undefined"
+                  @click.prevent="setLocale(option.code)"
+                >{{ option.name }}</a>
+              </li>
             </ul>
           </div>
         </div>
@@ -190,6 +210,7 @@ onMounted(() => {
       </footer>
     </div>
 
+    <BackToTop />
     <SearchDialog :open="searchOpen" @close="searchOpen = false" />
   </div>
 </template>

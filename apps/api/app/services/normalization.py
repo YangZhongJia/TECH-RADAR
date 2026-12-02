@@ -5,7 +5,11 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 TRACKING_PARAMS = {
     "utm_source",
@@ -148,6 +152,20 @@ CATEGORY_LABELS: dict[str, str] = {
     "security": "安全",
     "infrastructure": "基础设施",
     "research": "研究论文",
+}
+
+
+CATEGORY_LABELS_EN: dict[str, str] = {
+    "ai": "AI",
+    "ai_agent": "AI agent",
+    "llm": "large language model",
+    "developer_tools": "developer tooling",
+    "testing": "software testing",
+    "product_design": "product design",
+    "documentation": "technical documentation",
+    "security": "security",
+    "infrastructure": "infrastructure",
+    "research": "research",
 }
 
 
@@ -302,44 +320,205 @@ def chinese_description(
     license_spdx: str | None,
     stars: int | None,
     description: str | None,
+    db: Session | None = None,
 ) -> str:
-    """Chinese summary that leads with what the project does.
+    """A card summary that says what the project DOES.
 
-    An earlier version opened with "X 是 Y 发布在 GitHub 上的开源项目", which
-    repeated the header and told a reader nothing. The source description is the
-    only field that states the actual function, so it leads whenever it exists;
-    the remaining clauses are short, verifiable facts.
+    An earlier version produced "X 是 Y 开源的开发工具项目，面向A、B。用 Z 编写、
+    MIT 许可、GitHub Star N"。That sentence names the owner, the language and the
+    star count -- all of which the card already shows as separate fields -- and
+    never says what the software is for, so a reader cannot tell react from n8n.
+
+    The source description therefore leads verbatim: it is the only field that
+    states the actual function. Metadata is dropped entirely when there is no
+    description to lead with, because a bare "X is a project by Y" repeats the
+    card header and tells the reader nothing.
     """
     label = CATEGORY_LABELS.get(category_key or "", "开发工具")
-    parts: list[str] = []
-    source = (description or "").strip()
-    # A Chinese reader should not get a raw English README line as the summary.
-    # When the source description has no CJK characters, fall back to a short
-    # Chinese statement of what the project is, plus its declared topics.
-    # Judge the first clause, not the whole string: a mostly English README line
-    # with one Chinese aside (e.g. "Formerly Colleague Skill（原同事 Skill）")
-    # must not pass as a Chinese summary.
-    first_clause = re.split(r"[。.!?！？]", source, maxsplit=1)[0] if source else ""
-    cjk_chars = sum(1 for ch in first_clause if "\u4e00" <= ch <= "\u9fff")
-    has_cjk = cjk_chars >= max(4, len(first_clause) * 0.15)
-    topic_text = "、".join(TOPIC_LABELS[t] for t in topics[:3] if t in TOPIC_LABELS)
-    if source and has_cjk:
-        parts.append(source.rstrip(" .。") + "。")
-    else:
-        head = f"{name} 是 {owner} 开源的{label}项目"
-        if topic_text:
-            head += f"，面向{topic_text}"
-        parts.append(head + "。")
+    source = " ".join((description or "").split())
 
+    if source:
+        # The audience reads Chinese; translate before shortening so the cut
+        # happens on Chinese sentence boundaries.
+        from app.services.translate import to_chinese
+
+        source = to_chinese(db, source)
+    # An empty translation means the source had no Chinese and no translator
+    # answered. Fall through to the template rather than publish English.
+    if source:
+        body = source.rstrip(" .。")
+        if len(body) > 200:
+            cut = body[:200]
+            # Cut on a sentence boundary so the card does not end mid-word.
+            boundary = max(cut.rfind(". "), cut.rfind("。"), cut.rfind("; "))
+            body = cut[: boundary + 1].rstrip() if boundary > 120 else cut.rstrip() + "…"
+        # Keep the source's own terminal mark: appending a full-width 。 to an
+        # English sentence reads as a typo.
+        return body + "." if body and body[-1].isascii() else body + "。"
+
+    # No source description: describe the category, never invent features.
+    topic_text = "、".join(TOPIC_LABELS[t] for t in topics[:3] if t in TOPIC_LABELS)
+    head = f"{name} 是一个{label}方向的 GitHub 开源项目"
+    if topic_text:
+        head += f"，涉及{topic_text}"
     facts: list[str] = []
     if language:
-        facts.append(f"用 {LANGUAGE_ZH.get(language, language)} 编写")
+        facts.append(f"{LANGUAGE_ZH.get(language, language)} 编写")
     if license_spdx and license_spdx not in {"NOASSERTION", "OTHER"}:
         facts.append(f"{license_spdx} 许可")
     if stars:
-        facts.append(f"GitHub Star {stars:,}")
-    if topic_text:
-        facts.append(f"归在{topic_text}方向")
+        facts.append(f"Star {stars:,}")
     if facts:
-        parts.append("、".join(facts) + "。")
-    return "".join(parts)
+        return f"{head}（{'，'.join(facts)}）。来源未提供功能描述。"
+    return f"{head}。来源未提供功能描述。"
+
+
+def sync_project_copy(project, analysis, db: Session | None = None) -> None:
+    """Write both language columns from one approved analysis.
+
+    Approval is the one place an editor's Chinese text reaches the public site.
+    Writing only `_zh` there would leave the English page showing the older,
+    pre-review sentence, so both columns are refreshed together.
+    """
+    from app.services.translate import to_english
+
+    project.description_zh = analysis.summary
+    project.one_liner_zh = analysis.one_liner or (project.description_original or "")[:140]
+    project.description_en = to_english(db, analysis.summary) or None
+    project.one_liner_en = to_english(db, project.one_liner_zh) or None
+
+
+def english_description(
+    *,
+    name: str,
+    owner: str,
+    category_key: str | None,
+    topics: list[str],
+    language: str | None,
+    license_spdx: str | None,
+    stars: int | None,
+    description: str | None,
+    db: Session | None = None,
+) -> str:
+    """English-only twin of :func:`chinese_description`.
+
+    Same rule: lead with the source sentence that says what the software does,
+    and fall back to a category sentence rather than inventing features.
+    """
+    label = CATEGORY_LABELS_EN.get(category_key or "", "open-source")
+    source = " ".join((description or "").split())
+
+    if source:
+        from app.services.translate import to_english
+
+        source = to_english(db, source)
+    if source:
+        body = source.rstrip(" .。")
+        if len(body) > 200:
+            cut = body[:200]
+            boundary = max(cut.rfind(". "), cut.rfind("。"), cut.rfind("; "))
+            body = cut[: boundary + 1].rstrip() if boundary > 120 else cut.rstrip() + "…"
+        return body + "."
+
+    # Topic keys are already English identifiers ("ai-agent", "developer-tools"),
+    # so an English card can name them directly without a second label table.
+    topic_text = ", ".join(t.replace("-", " ").replace("_", " ") for t in topics[:3])
+    head = f"{name} is an open-source GitHub project in {label}"
+    if topic_text:
+        head += f", covering {topic_text}"
+    facts: list[str] = []
+    if language:
+        facts.append(f"written in {language}")
+    if license_spdx and license_spdx not in {"NOASSERTION", "OTHER"}:
+        facts.append(f"licensed under {license_spdx}")
+    if stars:
+        facts.append(f"{stars:,} stars")
+    if facts:
+        return f"{head} ({'; '.join(facts)}). The source lists no functional description."
+    return f"{head}. The source lists no functional description."
+
+
+MODEL_TASK_ZH: dict[str, str] = {
+    "text-generation": "文本生成",
+    "image-text-to-text": "图文理解",
+    "text-to-image": "文生图",
+    "automatic-speech-recognition": "语音识别",
+    "feature-extraction": "特征提取",
+    "text-to-speech": "语音合成",
+    "image-classification": "图像分类",
+    "question-answering": "问答",
+    "summarization": "文本摘要",
+    "translation": "翻译",
+    "object-detection": "目标检测",
+    "audio-classification": "音频分类",
+    "general": "通用任务",
+}
+
+MODEL_TASK_EN: dict[str, str] = {
+    "text-generation": "text generation",
+    "image-text-to-text": "image-text understanding",
+    "text-to-image": "text-to-image",
+    "automatic-speech-recognition": "speech recognition",
+    "feature-extraction": "feature extraction",
+    "text-to-speech": "text-to-speech",
+    "image-classification": "image classification",
+    "question-answering": "question answering",
+    "summarization": "summarisation",
+    "translation": "translation",
+    "object-detection": "object detection",
+    "audio-classification": "audio classification",
+    "general": "general-purpose tasks",
+}
+
+
+def model_description(
+    *,
+    display_name: str,
+    provider: str,
+    category: str,
+    context_window: int | None,
+    downloads: int | None,
+    likes: int | None,
+    license_name: str | None,
+    observation_score: float | None,
+    language: str,
+) -> str:
+    """A model blurb assembled from stored fields, with no translation call.
+
+    Every clause below is a fact already in the row: the task, the provider, the
+    context window, the counts, the licence. Nothing is inferred about ability,
+    so this reads the same whether an LLM is configured or not -- and it costs
+    nothing to regenerate on a nightly run.
+    """
+    if language == "en":
+        task = MODEL_TASK_EN.get(category, category.replace("-", " "))
+        head = f"{display_name} by {provider} is built for {task}"
+        facts: list[str] = []
+        if context_window:
+            facts.append(f"{context_window:,}-token context window")
+        if downloads:
+            facts.append(f"{downloads:,} downloads in the last 30 days")
+        if likes:
+            facts.append(f"{likes:,} likes")
+        if license_name:
+            facts.append(f"licence {license_name}")
+        if observation_score is not None:
+            facts.append(f"SWE-bench Verified resolved rate {float(observation_score):.1f}%")
+        body = head + (" (" + "; ".join(facts) + ")" if facts else "") + "."
+        return body + " These are source fields, not our own measurements, and imply no ranking."
+
+    task = MODEL_TASK_ZH.get(category, category)
+    head = f"{display_name} 由 {provider} 发布，面向{task}"
+    facts_zh: list[str] = []
+    if context_window:
+        facts_zh.append(f"{context_window:,} token 上下文")
+    if downloads:
+        facts_zh.append(f"近 30 天下载 {downloads:,}")
+    if likes:
+        facts_zh.append(f"公开点赞 {likes:,}")
+    if license_name:
+        facts_zh.append(f"许可证 {license_name}")
+    if observation_score is not None:
+        facts_zh.append(f"SWE-bench Verified 解决率 {float(observation_score):.1f}%")
+    body_zh = head + ("（" + "，".join(facts_zh) + "）" if facts_zh else "") + "。"
+    return body_zh + "以上为来源字段，未做实测，不代表能力排名。"

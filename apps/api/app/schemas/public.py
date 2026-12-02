@@ -87,8 +87,32 @@ class ProjectDetail(ProjectCard):
     snapshot_count: int = 0
     releases: list[ReleaseOut] = []
     analysis: AnalysisOut | None = None
+    deep_analysis: DeepAnalysisOut | None = None
     evidence: list[SourceRef] = []
     risks: list[str] = []
+
+
+class UseCaseOut(BaseModel):
+    title: str
+    body: str
+
+
+class DeepAnalysisOut(BaseModel):
+    """Long-form LLM analysis. Absent until the nightly job has run for this project."""
+
+    positioning: str | None = None
+    problem_solved: str | None = None
+    how_it_works: str | None = None
+    key_features: list[str] = []
+    use_cases: list[UseCaseOut] = []
+    target_users: list[str] = []
+    strengths: list[str] = []
+    limitations: list[str] = []
+    adoption_notes: list[str] = []
+    getting_started: str | None = None
+    model_name: str = ""
+    prompt_version: str = "v2"
+    generated_at: datetime | None = None
 
 
 class ReleaseOut(BaseModel):
@@ -227,7 +251,8 @@ class RankingOut(BaseModel):
     window_key: str
     methodology_version: str
     description: str | None = None
-    weights: dict[str, float] = {}
+    # Scoring weights are internal. They are deliberately not part of the
+    # public contract, so no client can read them from the API.
     calculated_at: datetime | None = None
     window_start: datetime | None = None
     window_end: datetime | None = None
@@ -275,6 +300,14 @@ class Freshness(BaseModel):
     last_collected_at: datetime | None = None
     published_intelligence: int
     window_note: str
+    # Sum of stars across every published project, and the real collection
+    # cadence so the hero can state how often GitHub is polled.
+    total_stars: int = 0
+    # Minutes between the fastest scheduled collection; the client words it.
+    sync_interval_minutes: int = 0
+    # How much is being watched, so the hero can state the real scale.
+    sources_watched: int = 0
+    runs_today: int = 0
 
 
 class OverviewOut(BaseModel):
@@ -438,3 +471,59 @@ class AdminAnalytics(BaseModel):
 
 class PageViewIn(BaseModel):
     path: str = Field(min_length=1, max_length=300)
+
+
+class ModelPriceOut(BaseModel):
+    model_key: str
+    display_name: str
+    provider: str
+    input_cost_per_million: float
+    output_cost_per_million: float
+    blended_cost_per_million: float
+    context_window: int | None = None
+    max_output_tokens: int | None = None
+    supports_function_calling: bool | None = None
+    supports_vision: bool | None = None
+    source: str | None = None
+
+
+class ModelPriceBoard(BaseModel):
+    """Cheapest token plans, plus the providers and families behind them."""
+
+    entries: list[ModelPriceOut] = []
+    providers: list[str] = []
+    families: list[str] = []
+    total: int = 0
+    observed_at: datetime | None = None
+    blend_note: str = ""
+
+
+class CodingPlanOut(BaseModel):
+    vendor_id: str
+    vendor_name: str
+    plan_name: str
+    region: str = "global"
+    category: str | None = None
+    price_usd: float
+    price_original: str | None = None
+    billing: str | None = None
+    included: str | None = None
+    limits: str | None = None
+    overage: str | None = None
+    reset: str | None = None
+    notes: str | None = None
+    free_tier: bool = False
+    source_url: str | None = None
+    vendor_domain: str | None = None
+    verified_at: date | None = None
+
+
+class CodingPlanBoard(BaseModel):
+    """Subscription plans, cheapest first. Not per-token rates."""
+
+    entries: list[CodingPlanOut] = []
+    categories: list[str] = []
+    regions: list[str] = ["global", "cn"]
+    total: int = 0
+    observed_at: datetime | None = None
+    verified_at: date | None = None

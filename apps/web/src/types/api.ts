@@ -98,6 +98,27 @@ export interface Analysis {
   ai_generated: boolean
 }
 
+export interface UseCase {
+  title: string
+  body: string
+}
+
+export interface DeepAnalysis {
+  positioning: string | null
+  problem_solved: string | null
+  how_it_works: string | null
+  key_features: string[]
+  use_cases: UseCase[]
+  target_users: string[]
+  strengths: string[]
+  limitations: string[]
+  adoption_notes: string[]
+  getting_started: string | null
+  model_name: string
+  prompt_version: string
+  generated_at: string | null
+}
+
 export interface ProjectDetailData extends ProjectCardData {
   open_issues: number
   description_original: string | null
@@ -105,6 +126,7 @@ export interface ProjectDetailData extends ProjectCardData {
   snapshot_count: number
   releases: Release[]
   analysis: Analysis | null
+  deep_analysis: DeepAnalysis | null
   evidence: SourceRef[]
   risks: string[]
 }
@@ -260,6 +282,10 @@ export interface Freshness {
   last_collected_at: string | null
   published_intelligence: number
   window_note: string
+  total_stars: number
+  sync_interval_minutes: number
+  sources_watched: number
+  runs_today: number
 }
 
 export interface OverviewData {
@@ -377,4 +403,56 @@ export interface AdminAnalyticsData {
   last30_visitors: number
   days: AnalyticsDay[]
   top_paths: AnalyticsPath[]
+}
+
+export interface ModelPriceEntry {
+  model_key: string
+  display_name: string
+  provider: string
+  input_cost_per_million: number
+  output_cost_per_million: number
+  blended_cost_per_million: number
+  context_window: number | null
+  max_output_tokens: number | null
+  supports_function_calling: boolean | null
+  supports_vision: boolean | null
+  source: string | null
+}
+
+export interface CodingPlan {
+  vendor_id: string
+  vendor_name: string
+  plan_name: string
+  region: string
+  category: string | null
+  price_usd: number
+  price_original: string | null
+  billing: string | null
+  included: string | null
+  limits: string | null
+  overage: string | null
+  reset: string | null
+  notes: string | null
+  free_tier: boolean
+  source_url: string | null
+  vendor_domain: string | null
+  verified_at: string | null
+}
+
+export interface CodingPlanBoard {
+  entries: CodingPlan[]
+  categories: string[]
+  regions: string[]
+  total: number
+  observed_at: string | null
+  verified_at: string | null
+}
+
+export interface ModelPriceBoard {
+  entries: ModelPriceEntry[]
+  providers: string[]
+  families: string[]
+  total: number
+  observed_at: string | null
+  blend_note: string
 }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRefreshOnVisible } from '@/composables/useRefreshOnVisible'
-import { RouterLink } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import type { Topic } from '@/types/api'
 import DataState from '@/components/DataState.vue'
@@ -42,7 +41,6 @@ useRefreshOnVisible(load)
           {{ t('topic.note') }}
         </p>
       </div>
-      <RouterLink class="btn btn-ghost btn-sm" to="/methodology#topics">{{ t('method.topicsTitle') }}</RouterLink>
     </header>
 
     <DataState v-if="loading" state="loading" />
@@ -69,7 +67,7 @@ useRefreshOnVisible(load)
 
       <p class="chart-note" style="padding-top: 14px">
         {{ t('topics.footerPre') }}
-        <RouterLink class="inline-link" to="/methodology#topics">{{ t('method.title') }}</RouterLink>{{ t('topics.footerPost') }}
+        {{ t('topics.footerPost') }}
       </p>
     </template>
   </div>

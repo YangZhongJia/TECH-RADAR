@@ -1,13 +1,52 @@
 # TECH RADAR
 
 全球技术生态中文情报站。采集 GitHub、Hugging Face、Hacker News、arXiv、SWE-bench 的公开数据，
-以中文整理成带来源、时间窗口与算法版本的情报；AI/规则生成的草稿必须经人工审核后才公开。
+整理成带来源、时间窗口与算法版本的情报；AI/规则生成的草稿必须经人工审核后才公开。
+
+**线上地址：<http://YOUR_SERVER_IP/>** ｜ 后台：<http://YOUR_SERVER_IP/admin/login>
 
 - 后端：Python 3.12 + FastAPI + SQLAlchemy 2 + PostgreSQL 16 + Redis + Celery
 - 前端：Vue 3 + TypeScript + Vite + ECharts（自建设计系统，无 UI 框架依赖）
 - 布局：顶部横向导航（窄屏折叠为下拉面板）；深色 / 白天主题可切换并本地记忆
 - 图标：项目与模型使用来源自身的头像（GitHub `owner.png`、Hugging Face 组织 avatar），缺失时回退首字母
+- 多语言：界面支持 简体中文 / 繁體中文 / English / 日本語 / Русский / Tiếng Việt
 - 部署：Docker Compose + Nginx
+
+![首页](docs/screenshots/home-zh.png)
+
+## 界面
+
+| 每日情报 | 排行榜 |
+|---|---|
+| ![每日情报](docs/screenshots/daily-zh.png) | ![排行榜](docs/screenshots/rankings-zh.png) |
+
+| GitHub 项目 | AI Agent |
+|---|---|
+| ![GitHub 项目](docs/screenshots/projects-zh.png) | ![AI Agent](docs/screenshots/agents-zh.png) |
+
+| 大模型 | Token 套餐榜 |
+|---|---|
+| ![大模型](docs/screenshots/models-zh.png) | ![Token 套餐榜](docs/screenshots/plans-zh.png) |
+
+| 主题榜 | 项目对比 |
+|---|---|
+| ![主题榜](docs/screenshots/topics-zh.png) | ![项目对比](docs/screenshots/compare-zh.png) |
+
+英文界面（右上角语言切换，或页脚「语言」栏）：
+
+![English home](docs/screenshots/home-en.png)
+
+## 多语言
+
+界面文案分两套字典存储（`baseMessages` + `screenMessages`），六种语言各自完整，切换后写入
+`localStorage` 并立即重载当前页。
+
+内容本身只有中文与英文两版（`description_zh` / `description_en`），接口按请求语言返回**单一语言**，
+不会中英混排：
+
+- `Accept-Language` 或 `?lang=` 决定返回哪一列，缺省为中文
+- 界面切到 日本語 / Русский / Tiếng Việt 时，内容回退英文——比回退中文更可读
+- 卡片摘要按语言分别生成：中文列纯中文，英文列纯英文，产品名保留原文
 
 ## 目录
 
@@ -84,6 +123,35 @@ docker compose up -d            # api / worker / beat / web(nginx :80)
 - 排名：百分位 + `log1p`，缺失指标剔除后重新归一化；Agent 榜是社区关注度，不是能力榜；模型分数只在同一 benchmark 与同一 agent 配置内排序。
 - 采集：每个数据源独立适配器与失败隔离，429/5xx 指数退避并尊重 `Retry-After`，同一来源对象不重复入库。
 - 安全：管理员会话为 HttpOnly Cookie + CSRF Token，密码 Argon2id；公开接口限流；错误响应不泄漏堆栈。
+- AI 分析：详情页的"深度解读"由 `app/services/deep_analysis.py` 从 README 生成，字段（定位、工作原理、
+  典型场景、落地前确认）与短卡片分析分开存储。README 优先走 jsDelivr CDN（不消耗 GitHub 60 次/小时的
+  匿名配额），取不到才回退 REST API。所有调用受 `LLM_DAILY_BUDGET_USD` 硬上限约束，超额自动退回规则引擎。
+- 模型：OpenCode Go 的 `hy4-flash`（$0.07/$0.281 每百万 token，Go 月额度 $100）。OpenCode 要求每个会话在
+  `x-opencode-session` 头带一个 id，缺失会被拒（MissingSessionID），`llm_headers()` 统一生成。
+- 低成本时段：高峰为 UTC 01:00–04:00 与 06:00–10:00（周一至五，按 2 倍计费），其余时段含周末按标价。
+  深度解读与描述翻译因此排在 UTC 17:10/19:10/21:10/23:10（北京时间 01:10/03:10/05:10/07:10，各 40 条），
+  由 Celery Beat 触发；手动补跑用 `python -m app.cli deep-analysis --workers 8`。
+
+## 定时任务（Celery Beat，Asia/Shanghai）
+
+服务起来后自动运行，无需人工触发。全部时间按北京时间：
+
+| 时间 | 任务 | 说明 |
+|---|---|---|
+| 每 30 分钟 | Hacker News | 社区讨论 |
+| 每 3 小时 :15 | GitHub | 星标快照与项目同步 |
+| 每 6 小时 :05 | Hugging Face | 模型与下载量 |
+| 02:30 | arXiv | 论文摘要 |
+| 04:45 | SWE-bench | 基准成绩 |
+| 05:20 | 模型价格 | 供应商价目 |
+| 05:35 | 编程套餐 | 订阅方案 |
+| 05:50 | 模型简介回填 | 纯规则，不调 LLM、不联网 |
+| 每 6 小时整点 | 排行榜重算 | 版本化快照 |
+| 23:55 | 日报草稿 | 当日采集完成后再生成 |
+| 01:10 / 03:10 / 05:10 / 07:10 | 深度分析 | 夜间低价时段，每轮上限 40 条 |
+| 02:40 / 06:40 | 简介补全 | 仅缺失时调用 LLM |
+
+数据内容为双列存储（`_zh` / `_en`），前端按当前语言请求，接口不会返回另一种语言。
 
 ## 运维
 

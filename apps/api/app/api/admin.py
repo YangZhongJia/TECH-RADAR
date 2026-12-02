@@ -328,8 +328,9 @@ def approve(
             .limit(1)
         ).scalar_one_or_none()
         if project is not None and analysis is not None:
-            project.description_zh = analysis.summary
-            project.one_liner_zh = analysis.one_liner or (project.description_original or "")[:140]
+            from app.services.normalization import sync_project_copy
+
+            sync_project_copy(project, analysis, db)
             db.commit()
     return envelope(request, _review_detail(db, item))
 

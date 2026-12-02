@@ -119,44 +119,7 @@ import { t } from '@/utils/i18n'
           </div>
           <div class="panel-body">
             <div class="prose">
-              <p>
-                {{ t('about.rankP1a') }}<code>log1p</code>{{ t('about.rankP1b') }}<code>methodology_version</code>{{ t('about.rankP1c') }}
-              </p>
               <p>{{ t('about.rankP2') }}</p>
-            </div>
-            <div class="table-wrap" style="margin: 10px 0">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>{{ t('about.colMetric') }}</th>
-                    <th class="num">{{ t('about.colWeight') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>{{ t('metric.m24') }}</td>
-                    <td class="num">35%</td>
-                  </tr>
-                  <tr>
-                    <td>{{ t('metric.m7') }}</td>
-                    <td class="num">25%</td>
-                  </tr>
-                  <tr>
-                    <td>{{ t('metric.m7fork') }}</td>
-                    <td class="num">10%</td>
-                  </tr>
-                  <tr>
-                    <td>{{ t('metric.maintenance') }}</td>
-                    <td class="num">15%</td>
-                  </tr>
-                  <tr>
-                    <td>{{ t('metric.quality') }}</td>
-                    <td class="num">15%</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div class="prose">
               <p>{{ t('about.rankP3') }}</p>
               <p>{{ t('about.rankP4') }}</p>
             </div>
@@ -175,6 +138,30 @@ import { t } from '@/utils/i18n'
               <p>
                 {{ t('about.aiP2') }}
               </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="terms" class="panel" style="margin-top: var(--gap)">
+          <div class="panel-head">
+            <h2 class="panel-title">{{ t('about.termsTitle') }}</h2>
+          </div>
+          <div class="panel-body">
+            <div class="prose">
+              <p>{{ t('about.termsP1') }}</p>
+              <p>{{ t('about.termsP2') }}</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="privacy" class="panel" style="margin-top: var(--gap)">
+          <div class="panel-head">
+            <h2 class="panel-title">{{ t('about.privacyTitle') }}</h2>
+          </div>
+          <div class="panel-body">
+            <div class="prose">
+              <p>{{ t('about.privacyP1') }}</p>
+              <p>{{ t('about.privacyP2') }}</p>
             </div>
           </div>
         </section>

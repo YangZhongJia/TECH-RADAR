@@ -27,3 +27,6 @@ apps/web/public/sitemap.xml
 
 # local deploy helper
 .srv.py
+
+# README screenshots are tracked; transient captures are not
+*.tar.gz

@@ -93,7 +93,6 @@ useRefreshOnVisible(load)
             <div class="panel-head">
               <h2 class="panel-title">{{ rankingName(current.key, current.name) }}</h2>
               <span class="chip" style="margin-left: auto">{{ shortWindow(current.window_key) }} {{ t('rankings.windowChip') }}</span>
-              <span class="chip">{{ t('rankings.algorithmChip') }} {{ current.methodology_version }}</span>
             </div>
             <div class="table-wrap">
               <table class="table">
@@ -152,15 +151,9 @@ useRefreshOnVisible(load)
                 <dd>{{ shortWindow(current.window_key) }}（{{ formatDate(current.window_start) }} → {{ formatDate(current.window_end) }}）</dd>
                 <dt>{{ t('rankings.calculatedAt') }}</dt>
                 <dd>{{ formatDate(current.calculated_at, true) }}</dd>
-                <dt>{{ t('rankings.algorithmVersion') }}</dt>
-                <dd>{{ current.methodology_version }}</dd>
                 <dt>{{ t('rankings.entityType') }}</dt>
                 <dd>{{ current.entity_type }}</dd>
               </dl>
-              <h3 style="font-size: 12.5px; margin: 16px 0 6px">{{ t('rankings.weights') }}</h3>
-              <ul style="margin: 0; padding-left: 16px; font-size: 12px; color: var(--muted); display: grid; gap: 4px">
-                <li v-for="(weight, key) in current.weights" :key="key">{{ key }} · {{ Math.round(Number(weight) * 100) }}%</li>
-              </ul>
               <p style="font-size: 11.5px; color: var(--muted-dim); margin-top: 14px">
                 {{ t('rankings.weightNote') }}
               </p>

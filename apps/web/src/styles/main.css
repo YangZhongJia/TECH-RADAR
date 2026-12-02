@@ -159,6 +159,9 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  /* Sits above the fixed binary backdrop, which is z-index 0 at the root. */
+  position: relative;
+  z-index: 1;
 }
 
 /* Horizontal navigation bar: one row on desktop, collapsible panel on mobile. */
@@ -490,6 +493,59 @@ button {
   isolation: isolate;
 }
 
+/* ---------- 3D tilt (pointer only) ---------- */
+
+/* The transform is written by useTilt; the transition only smooths the
+   settle-back when the pointer leaves, so the card glides instead of snapping. */
+.hero.tilt {
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero.tilt {
+    /* No transition while tracking: the spring already supplies the easing,
+       and a CSS transition on top would fight it. */
+    transition: none;
+  }
+}
+
+/* Soft highlight that drifts with the cursor; purely additive, never layout. */
+.hero-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--tilt-glow, 0);
+  transition: opacity 320ms ease;
+  background: radial-gradient(
+    420px circle at var(--tilt-glow-x, 50%) var(--tilt-glow-y, 50%),
+    rgba(255, 255, 255, 0.16),
+    rgba(255, 255, 255, 0.05) 38%,
+    transparent 62%
+  );
+}
+
+:root[data-theme='light'] .hero-glow {
+  background: radial-gradient(
+    420px circle at var(--tilt-glow-x, 50%) var(--tilt-glow-y, 50%),
+    rgba(31, 122, 236, 0.1),
+    rgba(31, 122, 236, 0.03) 40%,
+    transparent 64%
+  );
+}
+
+@media (prefers-reduced-motion: reduce), (hover: none) {
+  .hero.tilt {
+    transform: none !important;
+    transition: none;
+  }
+  .hero-glow {
+    display: none;
+  }
+}
+
 .hero-media {
   position: absolute;
   inset: 0 0 0 30%;
@@ -526,6 +582,8 @@ button {
 
 .hero-inner {
   position: relative;
+  /* Above the tilt highlight layer. */
+  z-index: 1;
   padding: 34px 34px 28px;
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
@@ -628,42 +686,101 @@ button {
   font-size: 12px;
 }
 
-.hero-side {
+/* Three headline figures: a reader should get the scale of the catalogue at a
+   glance, so these read as numbers with captions, not as a list of rows. */
+.hero-stats {
   justify-self: end;
-  width: min(100%, 300px);
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--chrome);
   backdrop-filter: blur(10px);
-  padding: 12px 14px;
+  overflow: hidden;
+}
+
+.hero-stat {
   display: grid;
-  gap: 10px;
+  gap: 5px;
+  padding: 16px 8px;
+  min-width: 0;
+  text-align: center;
 }
 
-.hero-side-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.hero-side-row strong {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 15px;
-  color: var(--fg);
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-side-head {
+/* The cadence sits under the four figures: it is context, not a fifth metric. */
+.hero-stat-foot {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 9px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
   color: var(--muted);
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+
+.hero-stat-foot b {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.hero-stat-sep {
+  color: var(--border-strong, var(--border));
+}
+
+/* A quiet live indicator: the pipeline is running, so say so without noise. */
+.hero-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 60%, transparent);
+  animation: hero-pulse 2.4s ease-out infinite;
+}
+
+@keyframes hero-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent); }
+  70% { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.hero-stat + .hero-stat {
+  border-left: 1px solid var(--border);
+}
+
+.hero-stat-value {
+  font-family: var(--font-mono);
+  font-size: clamp(15px, 1.55vw, 19px);
+  font-weight: 650;
+  line-height: 1.1;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  /* A long figure must shrink inside its cell, never bleed into the next one. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The cadence is words, not digits, so it needs a smaller optical size. */
+.hero-stat-value--sm {
+  font-size: clamp(13px, 1.35vw, 15px);
+  font-weight: 600;
+}
+
+.hero-stat-label {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ---------- metric strip ---------- */
@@ -1337,10 +1454,16 @@ button {
   margin: 0 auto;
   padding: 26px 24px 34px;
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  /* Brand, then four link columns: browse, sources, services, languages. */
+  grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr));
   gap: 24px;
   font-size: 12.5px;
   color: var(--muted);
+}
+
+.site-foot a.is-current {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .site-foot h4 {
@@ -1453,9 +1576,9 @@ button {
 
 /* Between tablet and desktop the full link set does not fit one row; wrap it
    instead of hiding entries behind an invisible scroll area. */
-/* Mid widths cannot fit eleven icon+label links in one row; dropping the
-   decorative icons keeps every entry visible without wrapping or scrolling. */
-@media (max-width: 1360px) and (min-width: 901px) {
+/* Twelve icon+label links do not fit one row until roughly 1500px; dropping
+   the decorative icons keeps every entry visible without wrapping or scrolling. */
+@media (max-width: 1500px) and (min-width: 901px) {
   .sidebar {
     gap: 10px;
   }
@@ -1544,7 +1667,7 @@ button {
     grid-template-columns: minmax(0, 1fr);
     padding: 24px 20px;
   }
-  .hero-side {
+  .hero-stats {
     justify-self: stretch;
     width: 100%;
   }
@@ -1566,19 +1689,8 @@ button {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hero-side-row {
-    min-width: 0;
-  }
-  .hero-side-row strong {
-    min-width: 0;
-    max-width: 60%;
-    text-align: right;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hero-side {
-    overflow: hidden;
+  .hero-stat {
+    padding: 14px 10px;
   }
   .rank-row .rank-delta,
   .rank-row .spark {

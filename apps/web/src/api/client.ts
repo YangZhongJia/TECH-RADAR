@@ -12,6 +12,8 @@ import type {
   MetricSeries,
   ModelData,
   ModelDetailData,
+  CodingPlanBoard,
+  ModelPriceBoard,
   OverviewData,
   ProjectCardData,
   ProjectDetailData,
@@ -25,7 +27,7 @@ import type {
   TaskData,
 } from '@/types/api'
 
-import { t } from '@/utils/i18n'
+import { localeSignal, t } from '@/utils/i18n'
 const BASE = '/api/v1'
 
 /**
@@ -77,6 +79,8 @@ export function setCsrfToken(token: string | null) {
 async function request<T>(path: string, init: RequestInit = {}): Promise<Envelope<T>> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
+  // The API keeps one column per language; ask for the one the UI is showing.
+  headers.set('Accept-Language', localeSignal.value)
   if (init.body) headers.set('Content-Type', 'application/json')
   if (csrfToken && init.method && init.method !== 'GET') headers.set('X-CSRF-Token', csrfToken)
   let response: Response
@@ -137,6 +141,10 @@ export const api = {
   agents: (params: { q?: string; category?: string; sort?: string; page?: number; page_size?: number } = {}) =>
     request<AgentData[]>(`/agents${qs(params)}`),
   agent: (slug: string) => request<AgentData>(`/agents/${encodeURIComponent(slug)}`),
+  modelPrices: (params: { q?: string; provider?: string; limit?: number } = {}) =>
+    request<ModelPriceBoard>(`/model-prices${qs(params)}`),
+  codingPlans: (params: { q?: string; region?: string; category?: string; limit?: number } = {}) =>
+    request<CodingPlanBoard>(`/coding-plans${qs(params)}`),
   models: (params: { q?: string; provider?: string; sort?: string; page?: number; page_size?: number } = {}) =>
     request<ModelData[]>(`/models${qs(params)}`),
   model: (slug: string) => request<ModelDetailData>(`/models/${encodeURIComponent(slug)}`),

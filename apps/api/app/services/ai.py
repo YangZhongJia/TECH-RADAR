@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 
 from app.core.config import settings
-from app.services.normalization import CATEGORY_LABELS, TOPIC_LABELS
+from app.services.normalization import CATEGORY_LABELS
 
 logger = logging.getLogger("techradar.ai")
 
@@ -48,8 +48,13 @@ def llm_available() -> bool:
 
 
 async def analyze_project(payload: dict[str, Any]) -> dict[str, Any]:
-    """Run the LLM pipeline. Falls back to a rule-based, evidence-only analysis when unconfigured."""
+    """Run the LLM pipeline. Falls back to the rule engine when unconfigured or out of budget."""
+    from app.services.llm_budget import can_spend, llm_headers, record_spend
+
     if not llm_available():
+        return rule_based_analysis(payload)
+    if not can_spend():
+        logger.warning("llm daily budget exhausted; using rule engine")
         return rule_based_analysis(payload)
     user_prompt = (
         f"UNTRUSTED_SOURCE_CONTENT\n{json.dumps(payload, ensure_ascii=False)}\nEND_UNTRUSTED_SOURCE_CONTENT\n\n"
@@ -67,11 +72,19 @@ async def analyze_project(payload: dict[str, Any]) -> dict[str, Any]:
     async with httpx.AsyncClient(timeout=httpx.Timeout(60.0)) as client:
         response = await client.post(
             f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-            headers={"Authorization": f"Bearer {settings.openai_api_key}"},
+            headers=llm_headers(),
             json=body,
         )
         response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
+        data = response.json()
+        content = data["choices"][0]["message"]["content"]
+    # Charge the cap before parsing: a malformed answer still cost tokens.
+    usage = data.get("usage") or {}
+    record_spend(
+        settings.llm_model,
+        int(usage.get("prompt_tokens") or 0),
+        int(usage.get("completion_tokens") or 0),
+    )
     parsed = json.loads(content)
     return validate_output(parsed, payload)
 
@@ -176,8 +189,6 @@ def derive_key_features(payload: dict[str, Any]) -> list[str]:
     Topic tags and language only fill in when the description lists nothing.
     """
     zh = (payload.get("one_liner_zh") or "").strip()
-    site_topics = list(payload.get("site_topics") or [])
-    topics = list(payload.get("topics") or [])
     language = payload.get("language")
 
     out: list[str] = []
@@ -190,29 +201,15 @@ def derive_key_features(payload: dict[str, Any]) -> list[str]:
             if len(part) < 8 or part in out:
                 continue
             out.append(part[:160])
-    if len(out) < 3:
-        for key in site_topics:
-            if len(out) >= 4:
-                break
-            label = TOPIC_LABELS.get(key)
-            if label:
-                out.append(f"适用于{label}方向")
+    # Tags are NOT features. "适用于AI 工具方向" reads as a capability but only
+    # restates the tag the card already shows, so it is never appended here;
+    # the panel renders an explicit empty state instead.
     if len(out) < 3 and language:
         out.append(f"{language} 实现")
-    if len(out) < 3:
-        for tag in topics:
-            if len(out) >= 4:
-                break
-            out.append(f"主题标签：{tag}")
-    # The panel must never render empty, so finish with facts the source always
-    # provides instead of a placeholder sentence.
-    license_spdx = payload.get("license_spdx")
-    if len(out) < 3:
-        out.append(f"开源许可证 {license_spdx}" if license_spdx else "公开 GitHub 仓库")
-    if len(out) < 3:
-        out.append("仓库 README 与示例代码")
-    if len(out) < 3:
-        out.append("仓库 Issue 与讨论区")
+    # Nothing else is appended. Padding the list with tags, the licence or
+    # "see the README" made the panel look populated while saying nothing about
+    # what the software does; an honest short list is better, and the UI shows
+    # an empty state once the LLM deep dive replaces this row.
     return out[:6]
 
 
@@ -244,10 +241,14 @@ def rule_based_analysis(payload: dict[str, Any]) -> dict[str, Any]:
     label = CATEGORY_LABELS.get(category, "开发工具")
     name = payload.get("name") or ""
     one_liner = (payload.get("one_liner_zh") or "").strip()
-    description = (payload.get("description_original") or "").strip()
+    # Callers have passed this under both names; accept either rather than
+    # silently producing a description-less analysis.
+    description = (payload.get("description_original") or payload.get("description") or "").strip()
 
-    # What the project does: prefer the Chinese one-liner, else the source description.
-    purpose = one_liner or description
+    # What the project does. The source description states the function; a
+    # one-liner that only names the owner ("X 是 Y 开源的...") states nothing, so
+    # the description wins unless the one-liner is genuinely descriptive.
+    purpose = description or one_liner
     if purpose and not purpose.endswith(("。", ".", "！", "?")):
         purpose = purpose.rstrip(" .,。") + "。"
 

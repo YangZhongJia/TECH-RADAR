@@ -97,6 +97,8 @@ class Project(Base, TimestampMixin):
     description_original: Mapped[str | None] = mapped_column(Text)
     description_zh: Mapped[str | None] = mapped_column(Text)
     one_liner_zh: Mapped[str | None] = mapped_column(String(200))
+    description_en: Mapped[str | None] = mapped_column(Text)
+    one_liner_en: Mapped[str | None] = mapped_column(String(200))
     homepage_url: Mapped[str | None] = mapped_column(Text)
     repository_url: Mapped[str] = mapped_column(Text, nullable=False)
     license_spdx: Mapped[str | None] = mapped_column(String(100))
@@ -198,6 +200,7 @@ class AIModel(Base, TimestampMixin):
     model_card_url: Mapped[str | None] = mapped_column(Text)
     avatar_url: Mapped[str | None] = mapped_column(Text)
     description_zh: Mapped[str | None] = mapped_column(Text)
+    description_en: Mapped[str | None] = mapped_column(Text)
     context_window: Mapped[int | None] = mapped_column(Integer)
     category: Mapped[str] = mapped_column(String(60), nullable=False, default="general")
     observation_score: Mapped[float | None] = mapped_column(Numeric(6, 2))
@@ -255,6 +258,8 @@ class Agent(Base, TimestampMixin):
     underlying_model: Mapped[str | None] = mapped_column(Text)
     description_zh: Mapped[str | None] = mapped_column(Text)
     one_liner_zh: Mapped[str | None] = mapped_column(String(200))
+    description_en: Mapped[str | None] = mapped_column(Text)
+    one_liner_en: Mapped[str | None] = mapped_column(String(200))
     stars: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     heat_score: Mapped[float | None] = mapped_column(Numeric(6, 2))
     open_source: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -315,7 +320,12 @@ class IntelligenceItem(Base, TimestampMixin):
     slug: Mapped[str] = mapped_column(String(180), unique=True, nullable=False)
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
+    # English twins, written at collection time so the English page never shows
+    # a Chinese body under an English heading.
+    title_en: Mapped[str | None] = mapped_column(String(300))
+    summary_en: Mapped[str | None] = mapped_column(Text)
     body_md: Mapped[str | None] = mapped_column(Text)
+    body_md_en: Mapped[str | None] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(80), nullable=False)
     tags: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     why_it_matters: Mapped[str | None] = mapped_column(Text)
@@ -341,6 +351,8 @@ class DailyReport(Base, TimestampMixin):
     timezone: Mapped[str] = mapped_column(String(50), nullable=False, default="Asia/Shanghai")
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     intro: Mapped[str | None] = mapped_column(Text)
+    title_en: Mapped[str | None] = mapped_column(String(255))
+    intro_en: Mapped[str | None] = mapped_column(Text)
     highlights: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     stats: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="draft")
@@ -495,3 +507,125 @@ class CollectionRun(Base):
     failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error_summary: Mapped[str | None] = mapped_column(Text)
     cursor: Mapped[str | None] = mapped_column(Text)
+
+
+class TranslationCache(Base):
+    """English source text -> Chinese rendering, so a rerun costs nothing.
+
+    Descriptions repeat across collection runs and across projects that share a
+    boilerplate README line, so the cache is keyed by the text itself rather than
+    by project id.
+    """
+
+    __tablename__ = "translation_cache"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    source_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    source_text: Mapped[str] = mapped_column(Text, nullable=False)
+    target_text: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False, default="mymemory")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ModelPrice(Base, TimestampMixin):
+    """Per-million-token list price for one model at one provider.
+
+    Prices come from the LiteLLM community price catalogue, which tracks the
+    providers' own published rates. They are list prices, not negotiated ones,
+    and a model can appear under several providers at different rates -- that
+    spread is the point of the board.
+    """
+
+    __tablename__ = "model_prices"
+    __table_args__ = (
+        UniqueConstraint("model_key", "provider", name="uq_model_prices_key_provider"),
+        Index("ix_model_prices_input_cost", "input_cost_per_million"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    model_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    provider: Mapped[str] = mapped_column(String(80), nullable=False)
+    # USD per one million tokens, derived from the per-token figure on ingest.
+    input_cost_per_million: Mapped[float] = mapped_column(Numeric(12, 4), nullable=False)
+    output_cost_per_million: Mapped[float] = mapped_column(Numeric(12, 4), nullable=False)
+    # Blended cost of a 3:1 input:output mix, the usual chatbot workload shape.
+    blended_cost_per_million: Mapped[float] = mapped_column(Numeric(12, 4), nullable=False)
+    context_window: Mapped[int | None] = mapped_column(Integer)
+    max_output_tokens: Mapped[int | None] = mapped_column(Integer)
+    supports_function_calling: Mapped[bool | None] = mapped_column(Boolean)
+    supports_vision: Mapped[bool | None] = mapped_column(Boolean)
+    source: Mapped[str | None] = mapped_column(Text)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ProjectAnalysisLong(Base, TimestampMixin):
+    """Deep, LLM-written analysis shown on the project detail page.
+
+    Kept separate from ProjectAnalysis so the cheap rule-based row stays the
+    fallback and the expensive row can be regenerated on its own schedule.
+    """
+
+    __tablename__ = "project_analysis_long"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), nullable=False, unique=True)
+    positioning: Mapped[str | None] = mapped_column(Text)
+    problem_solved: Mapped[str | None] = mapped_column(Text)
+    # How it works, in the author's terms: architecture, main components.
+    how_it_works: Mapped[str | None] = mapped_column(Text)
+    key_features: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    # [{title, body}] -- concrete usage walkthroughs, not tag echoes.
+    use_cases: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    target_users: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    strengths: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    limitations: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    # What a reader should check before adopting: licence, maturity, maintenance.
+    adoption_notes: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    getting_started: Mapped[str | None] = mapped_column(Text)
+    model_provider: Mapped[str] = mapped_column(String(80), nullable=False, default="rule")
+    model_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    prompt_version: Mapped[str] = mapped_column(String(50), nullable=False, default="v2")
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class CodingPlan(Base, TimestampMixin):
+    """One subscription tier from one vendor, priced per month.
+
+    Separate from ModelPrice: a plan is a bundled allowance sold for a flat fee,
+    not a per-token rate, so the two boards answer different questions and must
+    not be merged into one ranking.
+    """
+
+    __tablename__ = "coding_plans"
+    __table_args__ = (
+        UniqueConstraint("vendor_id", "plan_key", name="uq_coding_plans_vendor_plan"),
+        Index("ix_coding_plans_price", "price_usd"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    vendor_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    vendor_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    plan_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    plan_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    # "global" or "cn": the same vendor often sells different tiers per region.
+    region: Mapped[str] = mapped_column(String(20), nullable=False, default="global")
+    category: Mapped[str | None] = mapped_column(String(120))
+    price_usd: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    # Set when the vendor bills in CNY; price_usd is the converted figure.
+    price_original: Mapped[str | None] = mapped_column(String(80))
+    billing: Mapped[str | None] = mapped_column(String(40))
+    included: Mapped[str | None] = mapped_column(Text)
+    limits: Mapped[str | None] = mapped_column(Text)
+    overage: Mapped[str | None] = mapped_column(Text)
+    reset: Mapped[str | None] = mapped_column(String(120))
+    notes: Mapped[str | None] = mapped_column(Text)
+    free_tier: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Everything below comes from the vendor's own page, so a row is checkable.
+    source_url: Mapped[str | None] = mapped_column(Text)
+    # Host of the vendor's own pricing page; the UI derives its icon from it.
+    vendor_domain: Mapped[str | None] = mapped_column(String(160))
+    verified_at: Mapped[date | None] = mapped_column(Date)
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

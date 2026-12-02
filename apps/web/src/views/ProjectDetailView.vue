@@ -91,6 +91,7 @@ const chartOption = computed<EChartsCoreOption>(() => {
 })
 
 const analysis = computed(() => project.value?.analysis ?? null)
+const deep = computed(() => project.value?.deep_analysis ?? null)
 const currentTopicKey = computed(() => project.value?.site_topics?.[0] ?? null)
 
 const topicMap = computed(() => new Map(topics.value.map((topic) => [topic.key, topic])))
@@ -102,9 +103,10 @@ function topicLabel(key: string): string {
 const positioningText = computed(() => {
   const current = project.value
   if (!current) return null
-  // Prefer the functional summary; fall back to the source one-liner when the
-  // analysis is missing entirely.
+  // Prefer the README-grounded deep dive; fall back to the card summary and
+  // then the source one-liner.
   return (
+    deep.value?.positioning ||
     analysis.value?.summary ||
     current.one_liner_zh ||
     current.description_original ||
@@ -115,12 +117,26 @@ const positioningText = computed(() => {
 
 // The audience list is never empty: LLM output when available, otherwise the
 // category/topic inference, otherwise the project's own declared purpose.
+// True when the audience list is an inference rather than a claim the source
+// makes. The AI deep dive is still an inference, so it keeps the badge; only
+// the wording of the note changes.
 const audienceIsInferred = computed(() => {
+  if ((deep.value?.target_users ?? []).length) return true
   const fromAnalysis = analysis.value?.target_users ?? []
   return fromAnalysis.length === 0 || analysis.value?.model_provider === 'rule'
 })
 
+const audienceBadge = computed(() =>
+  (deep.value?.target_users ?? []).length ? t('pd.audienceAiInferred') : t('pd.audienceInferred'),
+)
+
+const audienceNote = computed(() =>
+  (deep.value?.target_users ?? []).length ? t('pd.deepTargetNote') : t('pd.audienceNote'),
+)
+
 const targetUsers = computed(() => {
+  const fromDeep = deep.value?.target_users ?? []
+  if (fromDeep.length) return fromDeep
   const fromAnalysis = analysis.value?.target_users ?? []
   if (fromAnalysis.length) return fromAnalysis
   const current = project.value
@@ -135,12 +151,16 @@ const targetUsers = computed(() => {
   return out.slice(0, 4)
 })
 
+// Real use cases when the deep dive exists; topic tags are only the fallback,
+// because a tag list repeated as "scenarios" tells the reader nothing.
 const scenarioList = computed(() =>
   (project.value?.site_topics ?? []).map((key) => {
     const info = topicMap.value.get(key)
     return { key, label: info?.name_zh ?? key, desc: info?.description ?? null }
   }),
 )
+
+const useCaseList = computed(() => deep.value?.use_cases ?? [])
 
 const deployNote = computed(() => {
   const current = project.value
@@ -156,12 +176,15 @@ const deployNote = computed(() => {
   return `${facts.join(t('pd.listSep'))}${t('pd.deployPre')}${docs}${t('pd.deployPost')}`
 })
 
-const coreFeatures = computed(() => analysis.value?.key_features ?? [])
+const coreFeatures = computed(() => {
+  const fromDeep = deep.value?.key_features ?? []
+  return fromDeep.length ? fromDeep : (analysis.value?.key_features ?? [])
+})
 
 const limitsAndRisks = computed(() => {
   const seen = new Set<string>()
   const merged: string[] = []
-  for (const raw of [...(analysis.value?.limitations ?? []), ...(project.value?.risks ?? [])]) {
+  for (const raw of [...(deep.value?.limitations ?? []), ...(analysis.value?.limitations ?? []), ...(project.value?.risks ?? [])]) {
     const text = raw.trim()
     if (!text || seen.has(text)) continue
     seen.add(text)
@@ -378,14 +401,14 @@ onMounted(() => {
         <div class="panel masonry-item">
           <div class="panel-head">
             <h2 class="panel-title">{{ t('pd.audience') }}</h2>
-            <span v-if="audienceIsInferred" class="chip" style="margin-left: auto">{{ t('pd.audienceInferred') }}</span>
+            <span v-if="audienceIsInferred" class="chip" style="margin-left: auto">{{ audienceBadge }}</span>
           </div>
           <div class="panel-body">
             <ul class="prose" style="margin: 0; padding-left: 18px; display: grid; gap: 6px">
               <li v-for="user in targetUsers" :key="user">{{ user }}</li>
             </ul>
             <p v-if="audienceIsInferred" class="chart-note" style="padding: 10px 0 0">
-              {{ t('pd.audienceNote') }}
+              {{ audienceNote }}
             </p>
           </div>
         </div>
@@ -403,7 +426,13 @@ onMounted(() => {
         <div class="panel masonry-item">
           <div class="panel-head"><h2 class="panel-title">{{ t('pd.scenarios') }}</h2></div>
           <div class="panel-body">
-            <template v-if="scenarioList.length">
+            <template v-if="useCaseList.length">
+              <div v-for="c in useCaseList" :key="c.title" class="evidence" style="border-left-color: var(--border)">
+                <div style="color: var(--fg)">{{ c.title }}</div>
+                <div style="font-size: 12px; color: var(--muted); line-height: 1.65">{{ c.body }}</div>
+              </div>
+            </template>
+            <template v-else-if="scenarioList.length">
               <div v-for="scenario in scenarioList" :key="scenario.key" class="evidence" style="border-left-color: var(--border)">
                 <RouterLink :to="`/topics/${scenario.key}`" class="inline-link" style="color: var(--fg)">{{ scenario.label }}</RouterLink>
                 <div style="font-size: 11.5px; color: var(--muted-dim)">{{ scenario.desc || t('pd.scenarioNoNote') }}</div>
@@ -503,7 +532,60 @@ onMounted(() => {
       </section>
       <section v-else-if="tab === 'analysis'" class="grid grid-12 detail-grid">
         <div class="col-8">
-          <div v-if="project.analysis" class="panel">
+          <!-- Deep dive: long-form, README-grounded. Rendered first because it is
+               what the reader came for; the short analysis below is the fallback. -->
+          <div v-if="deep" class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title">{{ t('pd.deepBadge') }}</h2>
+              <span class="chip accent" style="margin-left: auto">{{ deep.model_name || 'AI' }}</span>
+            </div>
+            <div class="panel-body prose">
+              <template v-if="deep.positioning">
+                <h2>{{ t('pd.deepPositioning') }}</h2>
+                <p>{{ deep.positioning }}</p>
+              </template>
+              <template v-if="deep.problem_solved">
+                <h2>{{ t('pd.problemSolved') }}</h2>
+                <p>{{ deep.problem_solved }}</p>
+              </template>
+              <template v-if="deep.how_it_works">
+                <h2>{{ t('pd.deepHowItWorks') }}</h2>
+                <p>{{ deep.how_it_works }}</p>
+              </template>
+              <template v-if="deep.key_features.length">
+                <h2>{{ t('pd.keyFeatures') }}</h2>
+                <ul><li v-for="f in deep.key_features" :key="f">{{ f }}</li></ul>
+              </template>
+              <template v-if="deep.use_cases.length">
+                <h2>{{ t('pd.deepUseCases') }}</h2>
+                <div v-for="c in deep.use_cases" :key="c.title" class="use-case">
+                  <div class="use-case-title">{{ c.title }}</div>
+                  <p>{{ c.body }}</p>
+                </div>
+              </template>
+              <template v-if="deep.strengths.length">
+                <h2>{{ t('pd.strengths') }}</h2>
+                <ul><li v-for="x in deep.strengths" :key="x">{{ x }}</li></ul>
+              </template>
+              <template v-if="deep.limitations.length">
+                <h2>{{ t('pd.knownLimits') }}</h2>
+                <ul><li v-for="x in deep.limitations" :key="x">{{ x }}</li></ul>
+              </template>
+              <template v-if="deep.adoption_notes.length">
+                <h2>{{ t('pd.deepAdoption') }}</h2>
+                <ul><li v-for="x in deep.adoption_notes" :key="x">{{ x }}</li></ul>
+              </template>
+              <template v-if="deep.getting_started">
+                <h2>{{ t('pd.deepGettingStarted') }}</h2>
+                <p>{{ deep.getting_started }}</p>
+              </template>
+              <p style="font-size: 11.5px; color: var(--muted-dim); margin-top: 14px">
+                {{ t('pd.deepMeta') }} · prompt {{ deep.prompt_version }}<template v-if="deep.generated_at"> · {{ formatDate(deep.generated_at) }}</template>
+              </p>
+            </div>
+          </div>
+
+          <div v-else-if="project.analysis" class="panel">
             <div class="panel-head">
               <h2 class="panel-title">{{ t('pd.analysisTitle') }}</h2>
               <span class="chip" :class="project.analysis.ai_generated ? 'accent' : ''" style="margin-left: auto">
@@ -538,7 +620,7 @@ onMounted(() => {
               </p>
             </div>
           </div>
-          <DataState v-else state="empty" :title="t('pd.analysisEmptyTitle')" :message="t('pd.analysisEmptyMessage')" />
+          <DataState v-else state="empty" :title="t('pd.analysisEmptyTitle')" :message="t('pd.deepEmpty')" />
         </div>
         <div class="col-4">
           <div class="panel">
@@ -619,6 +701,15 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.use-case { margin-bottom: 14px; }
+.use-case-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg);
+  margin-bottom: 4px;
+}
+.use-case p { margin: 0; }
+
 .related-actions {
   grid-column: 5 / -1;
   display: flex;

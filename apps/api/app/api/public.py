@@ -177,6 +177,38 @@ def list_models(
     return envelope(request, [queries.model_out(m) for m in rows], page=page, page_size=page_size, total=total)
 
 
+@router.get("/model-prices")
+def model_prices(
+    request: Request,
+    db: Session = Depends(get_db),
+    q: str | None = Query(default=None, max_length=100),
+    provider: str | None = Query(default=None, max_length=80),
+    limit: int = Query(default=60, ge=1, le=200),
+):
+    """Cheapest per-token list prices, blended 3:1 input:output.
+
+    Every row carries its source URL; nothing here is inferred or estimated.
+    """
+    return envelope(request, queries.model_price_board(db, provider=provider, q=q, limit=limit))
+
+
+@router.get("/coding-plans")
+def coding_plans(
+    request: Request,
+    db: Session = Depends(get_db),
+    region: str | None = Query(default=None, max_length=20),
+    category: str | None = Query(default=None, max_length=120),
+    q: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=200, ge=1, le=400),
+):
+    """Subscription plans ranked by monthly price, cheapest first.
+
+    Distinct from /model-prices: those are per-token rates, these are flat
+    monthly bundles with their own allowances.
+    """
+    return envelope(request, queries.coding_plan_board(db, region=region, category=category, q=q, limit=limit))
+
+
 @router.get("/models/{slug}")
 def model_detail(slug: str, request: Request, db: Session = Depends(get_db)):
     detail: ModelDetail | None = queries.model_detail(db, slug)

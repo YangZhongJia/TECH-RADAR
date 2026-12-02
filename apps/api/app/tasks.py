@@ -23,7 +23,10 @@ celery_app.conf.update(
     task_serializer="json",
     result_serializer="json",
     accept_content=["json"],
-    timezone="UTC",
+    # Schedule in the site's own timezone: a "daily" report keyed to the
+    # Shanghai calendar must fire near the end of that calendar day, not 06:30
+    # the next morning, which built the *previous* day's digest every run.
+    timezone="Asia/Shanghai",
     enable_utc=True,
     task_acks_late=True,
     worker_prefetch_multiplier=1,
@@ -37,8 +40,36 @@ celery_app.conf.update(
         "collect-huggingface": {"task": "techradar.collect", "schedule": crontab(minute=5, hour="*/6"), "args": ("huggingface",)},
         "collect-arxiv": {"task": "techradar.collect", "schedule": crontab(minute=30, hour=2), "args": ("arxiv",)},
         "collect-swebench": {"task": "techradar.collect", "schedule": crontab(minute=45, hour=4), "args": ("swebench",)},
+        # Provider price cards change on release, not hourly; once a day is enough
+        # and the catalogue is a single 5 MB file.
+        "collect-model-prices": {"task": "techradar.collect", "schedule": crontab(minute=20, hour=5), "args": ("model_prices",)},
+        # Subscription plans change on release cycles, not daily.
+        "collect-coding-plans": {"task": "techradar.collect", "schedule": crontab(minute=35, hour=5), "args": ("coding_plans",)},
         "rankings": {"task": "techradar.rankings", "schedule": crontab(minute=0, hour="*/6")},
-        "daily-report": {"task": "techradar.daily_report", "schedule": crontab(minute=30, hour=22)},  # 06:30 Asia/Shanghai
+        # 23:55 Shanghai: the day's collections are in, and the report still
+        # belongs to today. build_daily_report() fills in "today" itself.
+        "daily-report": {"task": "techradar.daily_report", "schedule": crontab(minute=55, hour=23)},
+        # LLM work runs inside the provider's off-peak window (Beijing
+        # 00:30-08:30) where the same tokens cost less. Deep analysis is the
+        # expensive one: README-sized prompts, so it gets its own slot and a
+        # per-run cap instead of a full sweep.
+        "deep-analysis": {
+            "task": "techradar.deep_analysis",
+            "schedule": crontab(minute=10, hour="1,3,5,7"),
+            "kwargs": {"limit": 40},
+        },
+        # Descriptions are one short call each; a full sweep costs cents.
+        "enrich-descriptions": {
+            "task": "techradar.enrich_descriptions",
+            "schedule": crontab(minute=40, hour="2,6"),
+        },
+        # Model blurbs are assembled from stored fields, so this needs no LLM and
+        # no network. It runs right after the Hugging Face collection so a new
+        # model never sits on the site without a summary in either language.
+        "backfill-model-copy": {
+            "task": "techradar.backfill_model_copy",
+            "schedule": crontab(minute=50, hour="5"),
+        },
     },
 )
 
@@ -69,6 +100,27 @@ def rankings() -> dict:
 @celery_app.task(name="techradar.daily_report")
 def daily_report() -> dict:
     return build_daily_report()
+
+
+@celery_app.task(name="techradar.deep_analysis")
+def deep_analysis(limit: int = 25) -> dict:
+    from app.services.deep_analysis import run_batch
+
+    return run_batch(limit)
+
+
+@celery_app.task(name="techradar.enrich_descriptions")
+def enrich_descriptions(limit: int = 0) -> dict:
+    from app.cli import enrich_descriptions as run_enrich
+
+    return run_enrich(limit)
+
+
+@celery_app.task(name="techradar.backfill_model_copy")
+def backfill_model_copy() -> dict:
+    from app.cli import backfill_model_copy as run_backfill
+
+    return {"models": run_backfill()}
 
 
 @celery_app.task(name="techradar.heartbeat")

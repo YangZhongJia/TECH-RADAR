@@ -29,10 +29,14 @@ from app.services.ingestion.pipeline import (
     upsert_agent_from_project,
     upsert_article,
     upsert_benchmark_result,
+    upsert_coding_plan,
     upsert_model,
+    upsert_model_price,
     upsert_project,
     upsert_raw,
 )
+from app.services.ingestion.plans import CodingPlanAdapter
+from app.services.ingestion.prices import ModelPriceAdapter
 from app.services.ranking import compute_rankings
 
 logger = logging.getLogger("techradar.jobs")
@@ -43,6 +47,8 @@ SOURCE_META = {
     "hackernews": ("Hacker News", "https://news.ycombinator.com"),
     "arxiv": ("arXiv", "https://arxiv.org"),
     "swebench": ("SWE-bench", "https://www.swebench.com"),
+    "model_prices": ("LiteLLM 价格目录", "https://github.com/BerriAI/litellm"),
+    "coding_plans": ("AI 编程套餐对比", "https://whichcodingplan.com"),
 }
 
 BENCHMARK_META = {
@@ -69,6 +75,10 @@ def _adapter_for(key: str):
         return ArxivAdapter()
     if key == "swebench":
         return SWEBenchAdapter()
+    if key == "model_prices":
+        return ModelPriceAdapter()
+    if key == "coding_plans":
+        return CodingPlanAdapter()
     raise ValueError(f"unknown source {key}")
 
 
@@ -98,6 +108,16 @@ def run_collection(source_key: str, trigger: str = "schedule") -> dict[str, Any]
                             counters["updated_count"] += 1
                         upsert_agent_from_project(db, project, now)
                         create_intelligence_for_project(db, project, now)
+                    elif source_key == "model_prices":
+                        if upsert_model_price(db, item, now):
+                            counters["created_count"] += 1
+                        else:
+                            counters["updated_count"] += 1
+                    elif source_key == "coding_plans":
+                        if upsert_coding_plan(db, item, now):
+                            counters["created_count"] += 1
+                        else:
+                            counters["updated_count"] += 1
                     elif source_key == "swebench":
                         counters["updated_count"] += upsert_benchmark_result(db, item, now)
                     elif source_key == "huggingface":
@@ -150,11 +170,16 @@ def run_all_collections(trigger: str = "schedule") -> list[dict[str, Any]]:
 
 
 def build_daily_report(report_date: date | None = None) -> dict[str, Any]:
-    """Build a draft digest for the previous Shanghai natural day (DATA_SOURCES.md §7)."""
+    """Build a draft digest for a Shanghai natural day (DATA_SOURCES.md §7).
+
+    Defaults to *today* in Shanghai. The scheduled run fires at 23:55 local, so
+    "today" is the day that just finished collecting; defaulting to yesterday
+    there produced a digest that was always one day behind.
+    """
     db: Session = SessionLocal()
     try:
         if report_date is None:
-            report_date = (datetime.now(SHANGHAI) - timedelta(days=1)).date()
+            report_date = datetime.now(SHANGHAI).date()
         start_local = datetime.combine(report_date, datetime.min.time(), tzinfo=SHANGHAI)
         start = start_local.astimezone(UTC)
         end = start + timedelta(days=1)
@@ -189,6 +214,7 @@ def build_daily_report(report_date: date | None = None) -> dict[str, Any]:
             report = DailyReport(
                 report_date=report_date,
                 title=f"{report_date.month}月{report_date.day}日 · 技术日报",
+                title_en=f"{report_date.strftime('%B')} {report_date.day} · Daily briefing",
                 status="draft",
             )
             db.add(report)
@@ -198,9 +224,37 @@ def build_daily_report(report_date: date | None = None) -> dict[str, Any]:
             if partial
             else f"{report_date.isoformat()} 00:00 至次日 00:00"
         )
+        # Prefer a written intro over the template; the template stays as the
+        # fallback when the LLM is unconfigured or out of budget.
+        generated_intro = None
+        if items:
+            from app.services.deep_analysis import generate_daily_intro
+
+            generated_intro = generate_daily_intro(
+                [
+                    {
+                        "title": i.title,
+                        "summary": i.summary,
+                        "type": i.item_type,
+                        "category": i.category,
+                    }
+                    for i in items
+                ]
+            )
         report.intro = (
-            f"本日报覆盖北京时间 {window_text} 的采集结果，"
-            "所有条目均标注来源与采集时间，AI 整理内容需人工审核后才会公开。"
+            generated_intro["intro"]
+            if generated_intro
+            else (
+                f"本日报覆盖北京时间 {window_text} 的采集结果，"
+                "所有条目均标注来源与采集时间，AI 整理内容需人工审核后才会公开。"
+            )
+        )
+        # English twin, built from the same window rather than translated, so the
+        # English page never shows a Chinese intro under an English heading.
+        report.intro_en = (
+            f"This briefing covers collection between {window_text} (Asia/Shanghai). "
+            "Every item states its source and collection time; AI-drafted content is "
+            "published only after human review."
         )
         report.stats = {
             "partial": partial,
@@ -212,7 +266,14 @@ def build_daily_report(report_date: date | None = None) -> dict[str, Any]:
             "window_end": end.isoformat(),
         }
         report.highlights = [
-            {"slug": i.slug, "title": i.title, "summary": i.summary[:120], "category": i.category}
+            {
+                "slug": i.slug,
+                "title": i.title,
+                "title_en": i.title_en,
+                "summary": i.summary[:120],
+                "summary_en": (i.summary_en or "")[:120],
+                "category": i.category,
+            }
             for i in items[:5]
         ]
         db.query(DailyReportItem).filter(DailyReportItem.report_id == report.id).delete()
