@@ -377,3 +377,23 @@ def test_english_detection_for_translation_backfill():
     # Short labels and empty strings are not worth a model call.
     assert _looks_english("AI") is False
     assert _looks_english("") is False
+
+
+def test_prefixed_title_english_check_ignores_the_prefix():
+    """Discussion titles are "社区讨论：<english>"; the prefix must not hide it.
+
+    A whole-string check sees the Chinese prefix and reports "already Chinese",
+    which is exactly why those rows were never translated. The backfill strips
+    the prefix before deciding, and puts it back afterwards.
+    """
+    from app.services.jobs import _TITLE_PREFIXES, _looks_english
+
+    title = "社区讨论：Show HN: Interlock, an open shell command safety classifier"
+    assert _looks_english(title) is False
+
+    prefix = next(p for p in _TITLE_PREFIXES if title.startswith(p))
+    subject = title[len(prefix):]
+    assert _looks_english(subject) is True
+    # Re-attaching must not duplicate the prefix.
+    rebuilt = prefix + "互锁：一个开源的 shell 命令安全分类器"
+    assert rebuilt.startswith(prefix) and rebuilt.count(prefix) == 1

@@ -443,14 +443,20 @@ def create_intelligence_for_article(db: Session, source: DataSource, article: Ar
     # the arXiv category tells a reader nothing about what the item is about.
     # State the subject, then the provenance and its caveat.
     if source.key == "hackernews":
-        subject = title.strip()
+        from app.services.translate import to_chinese
+
+        # The prefix is Chinese but the subject is the headline; leaving it in
+        # English produces a title that is half translated, which reads worse
+        # than either language alone.
+        original = title.strip()
+        subject = to_chinese(db, original) or original
         summary = (
             f"社区正在讨论「{subject}」。" if subject else "社区正在讨论一条 Hacker News 帖子。"
         ) + (
             f"当前 {article.score or 0} 分、{article.comments or 0} 条评论，"
             "热度只反映关注度，不代表技术结论；英文原题与原文链接见详情页。"
         )
-        display_title = f"社区讨论：{title}"
+        display_title = f"社区讨论：{subject}"
     else:
         subject = title.strip()
         # The arXiv abstract is the only real content this source gives us, so
@@ -461,13 +467,16 @@ def create_intelligence_for_article(db: Session, source: DataSource, article: Ar
             from app.services.translate import to_chinese
 
             lead = to_chinese(db, abstract[:600]) or abstract[:400]
+        from app.services.translate import to_chinese
+
+        subject = to_chinese(db, title.strip()) or title.strip()
         summary = (
             f"{lead}\n\n" if lead else f"新论文「{subject}」。\n\n" if subject else ""
         ) + (
             f"来源分类为 {article.category_key}；中文为机器辅助翻译，"
             "判断请以英文原文为准，原文链接见详情页。"
         )
-        display_title = f"新论文：{title}"
+        display_title = f"新论文：{subject}"
     if source.key == "ai_news":
         # Publisher headline: the title is the story, the feed blurb is context.
         # This is the only section whose source is English prose, so it is also

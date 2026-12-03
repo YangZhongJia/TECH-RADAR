@@ -402,13 +402,22 @@ def auto_publish() -> dict:
         db.close()
 
 
-def backfill_news_translation(limit: int = 40) -> dict:
-    """Translate published news items whose Chinese fields are still English.
+# Sections whose title carries a fixed Chinese prefix before the source text.
+# The prefix must survive translation, so it is split off and re-attached.
+_TITLE_PREFIXES = ("社区讨论：", "新论文：")
 
-    Items collected before the news branch learned to translate are sitting on
-    the site with an English title under a Chinese heading. Rewriting them is
+
+def backfill_news_translation(limit: int = 40) -> dict:
+    """Translate published items whose Chinese fields are still English.
+
+    Items collected before each branch learned to translate are sitting on the
+    site with an English headline under a Chinese heading. Rewriting them is
     cheaper than re-collecting, and it is the only way those rows ever become
     readable — re-running the collector would dedupe them as already seen.
+
+    Discussion and paper titles are prefixed with Chinese ("社区讨论：…"), so a
+    whole-string English check passes them over. The prefix is stripped first,
+    and the translated subject is put back under the same prefix.
     """
     from app.services.translate import to_chinese
 
@@ -417,7 +426,7 @@ def backfill_news_translation(limit: int = 40) -> dict:
         rows = (
             db.execute(
                 select(IntelligenceItem)
-                .where(IntelligenceItem.item_type == "ai_news")
+                .where(IntelligenceItem.item_type.in_(("ai_news", "discussion", "paper")))
                 .order_by(IntelligenceItem.collected_at.desc())
                 .limit(limit)
             )
@@ -426,12 +435,17 @@ def backfill_news_translation(limit: int = 40) -> dict:
         )
         updated = 0
         for item in rows:
+            prefix, subject = "", item.title or ""
+            for candidate in _TITLE_PREFIXES:
+                if subject.startswith(candidate):
+                    prefix, subject = candidate, subject[len(candidate):]
+                    break
             # Only touch rows that are still English; a translated one keeps its
             # copy rather than paying the model to reword itself.
-            if item.title and _looks_english(item.title):
-                translated = to_chinese(db, item.title)
+            if subject and _looks_english(subject):
+                translated = to_chinese(db, subject)
                 if translated:
-                    item.title = translated[:290]
+                    item.title = (prefix + translated)[:290]
                     updated += 1
             if item.summary and _looks_english(item.summary):
                 translated = to_chinese(db, item.summary[:400])
