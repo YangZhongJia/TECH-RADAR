@@ -37,6 +37,7 @@ const router = createRouter({
     { path: '/admin', name: 'admin', component: () => import('@/views/admin/AdminLayout.vue'), meta: { requiresAuth: true }, children: [
       { path: '', name: 'admin-overview', component: () => import('@/views/admin/AdminOverview.vue') },
       { path: 'review', name: 'admin-review', component: () => import('@/views/admin/AdminReview.vue') },
+      { path: 'items', name: 'admin-items', component: () => import('@/views/admin/AdminItems.vue') },
       { path: 'sources', name: 'admin-sources', component: () => import('@/views/admin/AdminSources.vue') },
       { path: 'tasks', name: 'admin-tasks', component: () => import('@/views/admin/AdminTasks.vue') },
       { path: 'analytics', name: 'admin-analytics', component: () => import('@/views/admin/AdminAnalytics.vue') },

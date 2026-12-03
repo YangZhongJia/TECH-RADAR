@@ -471,7 +471,9 @@ def create_intelligence_for_article(db: Session, source: DataSource, article: Ar
         summary_en = blurb[:400] if blurb else title[:290]
         title_en = title[:290]
         item = IntelligenceItem(
-            slug=_unique_slug(db, f"{slugify(title)[:120]}-{article.external_id[-8:]}"),
+            slug=_unique_slug(
+                db, f"{slugify(title)[:120]}-{slugify(article.external_id)[-8:]}"
+            ),
             title=display_title,
             summary=summary,
             title_en=title_en,

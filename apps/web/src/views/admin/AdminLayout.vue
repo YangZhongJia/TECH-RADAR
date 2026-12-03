@@ -22,6 +22,7 @@ function toggleTheme() {
 const nav = [
   { to: '/admin', labelKey: 'admin.navOverview', descKey: 'admin.navOverviewDesc' },
   { to: '/admin/review', labelKey: 'admin.navReview', descKey: 'admin.navReviewDesc' },
+  { to: '/admin/items', labelKey: 'admin.navItems', descKey: 'admin.navItemsDesc' },
   { to: '/admin/sources', labelKey: 'admin.navSources', descKey: 'admin.navSourcesDesc' },
   { to: '/admin/tasks', labelKey: 'admin.navTasks', descKey: 'admin.navTasksDesc' },
   { to: '/admin/analytics', labelKey: 'admin.navAnalytics', descKey: 'admin.navAnalyticsDesc' },

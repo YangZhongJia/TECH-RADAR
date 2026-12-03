@@ -868,30 +868,52 @@ def trend_series(db: Session, range_key: str = "24h") -> dict:
     Buckets come from `intelligence_items.collected_at`; nothing is interpolated or smoothed.
     """
     now = datetime.now(UTC)
+    shanghai = ZoneInfo("Asia/Shanghai")
     if range_key == "24h":
-        start, step, fmt = now - timedelta(hours=24), timedelta(hours=4), "%H:%M"
+        # Six 4-hour buckets ending now, so the newest one holds the last hours
+        # rather than stopping short of the present.
+        step = timedelta(hours=4)
         buckets = 6
+        end = now
+        start = end - step * buckets
+        fmt = "%H:%M"
     elif range_key == "7d":
-        start, step, fmt = now - timedelta(days=7), timedelta(days=1), "%m-%d"
+        # Seven natural days in Asia/Shanghai, today included. Anchoring on
+        # midnight is what makes "today" a bucket: a rolling 7x24h window puts
+        # today's items past the last label, which read as a blank chart.
+        today = now.astimezone(shanghai).date()
+        start = datetime.combine(today - timedelta(days=6), datetime.min.time(), shanghai).astimezone(UTC)
+        step = timedelta(days=1)
         buckets = 7
+        end = datetime.combine(today + timedelta(days=1), datetime.min.time(), shanghai).astimezone(UTC)
+        fmt = "%m-%d"
     else:
-        start, step, fmt = now - timedelta(days=30), timedelta(days=5), "%m-%d"
+        # Thirty natural days in five-day buckets, today included.
+        today = now.astimezone(shanghai).date()
+        start = datetime.combine(today - timedelta(days=29), datetime.min.time(), shanghai).astimezone(UTC)
+        step = timedelta(days=5)
         buckets = 6
-    rows = (
-        db.execute(
-            select(IntelligenceItem.category, IntelligenceItem.collected_at).where(
-                IntelligenceItem.collected_at >= start
-            )
-        )
-        .all()
-    )
+        end = datetime.combine(today + timedelta(days=1), datetime.min.time(), shanghai).astimezone(UTC)
+        fmt = "%m-%d"
+    # Buckets are left-closed intervals over the window, and the last one must
+    # reach `now`: labelling only the edges left the newest slice of time with
+    # no bucket at all, so a whole day's items vanished from the chart.
     labels: list[str] = []
     edges: list[datetime] = []
     cursor = start
     for _ in range(buckets):
-        labels.append(cursor.astimezone(ZoneInfo("Asia/Shanghai")).strftime(fmt))
+        labels.append(cursor.astimezone(shanghai).strftime(fmt))
         edges.append(cursor)
         cursor += step
+    rows = (
+        db.execute(
+            select(IntelligenceItem.category, IntelligenceItem.collected_at).where(
+                IntelligenceItem.collected_at >= start,
+                IntelligenceItem.collected_at < end,
+            )
+        )
+        .all()
+    )
     categories = ["ai_agent", "llm", "developer_tools", "testing"]
     series = {key: [0] * buckets for key in categories}
     for category, collected in rows:
