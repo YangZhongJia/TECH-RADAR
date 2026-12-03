@@ -68,14 +68,17 @@ function toggleTheme() {
 // longer words), so its measured height drives the top bar's sticky offset.
 const navRef = ref<HTMLElement | null>(null)
 
-// One sweep of the nav rule per arrival at the home page, matching the search
-// field's focus line. Bumping a key remounts the element so the CSS animation
-// replays; a class would need a forced reflow to restart.
+// One sweep of the nav rule on every navigation, matching the search field's
+// focus line: picking a tab should feel like the bar acknowledges the choice.
+// `fullPath` rather than `path` so a category link such as
+// /projects?category=… counts as its own move. Bumping a key remounts the
+// element so the CSS animation replays; re-adding a class would need a forced
+// reflow to restart it.
 const ruleSweep = ref(0)
 watch(
-  () => route.path,
-  (path) => {
-    if (path === '/') ruleSweep.value += 1
+  () => route.fullPath,
+  () => {
+    ruleSweep.value += 1
   },
   { immediate: true },
 )
