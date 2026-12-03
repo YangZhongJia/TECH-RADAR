@@ -18,16 +18,19 @@
   --accent: #3b82f6;
   --accent-soft: rgba(59, 130, 246, 0.14);
   --accent-fg: #ffffff;
-  --cyan: #22d3ee;
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --error: #ef4444;
+  /* One blue plus greys. --cyan is kept as the accent alias so existing rules
+     do not need rewriting; it no longer introduces a second hue. */
+  --cyan: #3b82f6;
+  --success: #4ade80;
+  --warning: #cbd5e1;
+  --error: #f87171;
+  /* Chart series: blue at four strengths, then two greys. */
   --c1: #3b82f6;
-  --c2: #22d3ee;
-  --c3: #a78bfa;
-  --c4: #f59e0b;
-  --c5: #22c55e;
-  --c6: #f472b6;
+  --c2: #60a5fa;
+  --c3: #93c5fd;
+  --c4: #bfdbfe;
+  --c5: #94a3b8;
+  --c6: #64748b;
   /* chrome: bars, panels and translucent layers that follow the theme */
   --chrome: rgba(11, 16, 32, 0.86);
   --chrome-soft: rgba(11, 16, 32, 0.6);
@@ -67,16 +70,16 @@
   --accent-soft: rgba(37, 99, 235, 0.1);
   --accent-fg: #ffffff;
   --on-accent: #ffffff;
-  --cyan: #0891b2;
+  --cyan: #2563eb;
   --success: #15803d;
-  --warning: #b45309;
+  --warning: #64748b;
   --error: #dc2626;
   --c1: #2563eb;
-  --c2: #0891b2;
-  --c3: #7c3aed;
-  --c4: #b45309;
-  --c5: #15803d;
-  --c6: #db2777;
+  --c2: #3b82f6;
+  --c3: #60a5fa;
+  --c4: #93c5fd;
+  --c5: #64748b;
+  --c6: #94a3b8;
   --chrome: rgba(255, 255, 255, 0.88);
   --chrome-soft: rgba(255, 255, 255, 0.72);
   --panel-from: #ffffff;
@@ -1739,5 +1742,39 @@ button {
   .grid-12 > .col-4,
   .grid-12 > .col-3 {
     grid-column: span 12;
+  }
+}
+
+/* ---------- motion foundation ---------- */
+
+/* Glass is a highlight, not a surface treatment: only the hero and the metric
+   strip use it. Anything more and the page reads as a template. */
+.glass {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+/* A hairline of brand blue along the top edge only — never a full glow. */
+.edge-blue::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+}
+
+.edge-blue:hover::before,
+.edge-blue:focus-within::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-blue::before {
+    transition: none;
   }
 }

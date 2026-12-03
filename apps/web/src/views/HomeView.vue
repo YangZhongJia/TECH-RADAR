@@ -10,7 +10,9 @@ import { topicLabel } from '@/utils/topics'
 import { t } from '@/utils/i18n'
 import { metricLabel, metricWindow, rankingName, reportHeading } from '@/utils/labels'
 import BaseChart from '@/components/BaseChart.vue'
+import CountUpValue from '@/components/CountUpValue.vue'
 import DataState from '@/components/DataState.vue'
+import RadarGlobe from '@/components/RadarGlobe.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
 import TopicGrid from '@/components/TopicGrid.vue'
 import type { Topic } from '@/types/api'
@@ -61,6 +63,18 @@ const activeRanking = computed<RankingData | undefined>(
 )
 
 const reportDate = computed(() => data.value?.report_date ?? null)
+
+// True once the hero's WebGL globe is actually drawing; the static cut-out is
+// only the fallback for a missing context or a reduced-motion preference.
+const globeLive = ref(false)
+
+// The globe plots the project ranking this view already loaded, so it never
+// issues a second overview request for the same snapshot.
+const globeEntries = computed(() => {
+  const ranking =
+    data.value?.rankings.find((r) => r.entity_type === 'project') ?? data.value?.rankings[0]
+  return ranking?.entries ?? []
+})
 
 const chartOption = computed<EChartsCoreOption>(() => {
   const labels = trend.value?.labels ?? []
@@ -166,14 +180,15 @@ function addToCompare(slug: string) {
     <DataState v-if="loading" state="loading" />
     <DataState v-else-if="error" state="error" :message="error" />
     <template v-else-if="data">
-      <section ref="heroRef" class="hero tilt">
+      <section ref="heroRef" class="hero tilt glass">
         <div class="hero-glow" aria-hidden="true"></div>
         <div class="hero-media" aria-hidden="true">
-          <picture>
+          <picture v-if="!globeLive">
             <source srcset="/media/earth.webp" type="image/webp" />
             <img src="/media/earth.png" alt="" width="1024" height="1024" decoding="async" />
           </picture>
         </div>
+        <RadarGlobe :entries="globeEntries" @live="globeLive = true" />
         <div class="hero-inner">
           <div class="hero-copy">
             <span class="hero-date">
@@ -194,15 +209,15 @@ function addToCompare(slug: string) {
           </div>
           <aside class="hero-stats" :aria-label="t('home.heroSideAria')">
             <div class="hero-stat">
-              <strong class="hero-stat-value">{{ formatNumber(data.metrics[0]?.value ?? 0) }}</strong>
+              <strong class="hero-stat-value"><CountUpValue :target="data.metrics[0]?.value ?? 0" /></strong>
               <span class="hero-stat-label">{{ t('home.statProjects') }}</span>
             </div>
             <div class="hero-stat">
-              <strong class="hero-stat-value">{{ formatNumber(data.freshness.total_stars) }}</strong>
+              <strong class="hero-stat-value"><CountUpValue :target="data.freshness.total_stars" /></strong>
               <span class="hero-stat-label">{{ t('home.statStars') }}</span>
             </div>
             <div class="hero-stat">
-              <strong class="hero-stat-value">{{ data.freshness.sources_watched }}</strong>
+              <strong class="hero-stat-value"><CountUpValue :target="data.freshness.sources_watched" /></strong>
               <span class="hero-stat-label">{{ t('home.statSources') }}</span>
             </div>
             <p class="hero-stat-foot">
@@ -216,7 +231,7 @@ function addToCompare(slug: string) {
       </section>
 
       <section class="metric-strip" :aria-label="t('home.metricsAria')">
-        <article v-for="(metric, index) in data.metrics" :key="metric.label" class="metric">
+        <article v-for="(metric, index) in data.metrics" :key="metric.label" class="metric glass">
           <span class="metric-icon" :class="`metric-icon--${index}`" aria-hidden="true">
             <svg v-if="index === 0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11Z" /><path d="M8 10h8M8 14h5" stroke-linecap="round" /></svg>
             <svg v-else-if="index === 1" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3.2 2" stroke-linecap="round" /></svg>
@@ -225,7 +240,7 @@ function addToCompare(slug: string) {
             <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 4v4M8.5 13h.01M15.5 13h.01" stroke-linecap="round" /><path d="M9.5 16.5h5" stroke-linecap="round" /></svg>
           </span>
           <div style="min-width: 0">
-            <div class="metric-value">{{ formatCompact(metric.value) }}</div>
+            <div class="metric-value"><CountUpValue :target="metric.value" format="compact" /></div>
             <div class="metric-label">{{ metricLabel(metric.label) }}</div>
             <div class="metric-window">{{ metricWindow(metric.window) }}</div>
           </div>
@@ -289,29 +304,33 @@ function addToCompare(slug: string) {
                 </button>
               </div>
             </div>
-            <div v-if="activeRanking">
-              <RouterLink
-                v-for="entry in activeRanking.entries.slice(0, 5)"
-                :key="entry.slug"
-                :to="`/${entry.entity_type === 'project' ? 'projects' : entry.entity_type === 'agent' ? 'agents' : 'models'}/${entry.slug}`"
-                class="rank-row compact"
-              >
-                <span class="rank-num" :class="{ top: entry.rank === 1, second: entry.rank === 2, third: entry.rank === 3 }">{{ entry.rank }}</span>
-                <SourceAvatar :src="entry.avatar_url" :name="entry.name" />
-                <span class="rank-main">
-                  <span class="rank-name" style="display: block">{{ entry.name }}</span>
-                  <span class="rank-desc" style="display: block">{{ entry.subtitle }}</span>
-                </span>
-                <span style="text-align: right">
-                  <span class="rank-metric" style="display: block">{{ entry.metric_label === 'Star' ? `★ ${formatCompact(entry.metric_value)}` : entry.metric_value?.toFixed(1) }}</span>
-                  <span class="rank-delta" :class="{ flat: entry.trend === 'flat' }" style="display: block">{{ entry.delta ? formatDelta(entry.delta) : '—' }}</span>
-                </span>
-              </RouterLink>
-              <p class="chart-note">
-                {{ rankingName(activeRanking.key, activeRanking.name) }} {{ t('home.rankMeta') }}
-                {{ formatDate(activeRanking.calculated_at, true) }}
-              </p>
-            </div>
+            <Transition name="rank-swap" mode="out-in">
+              <div v-if="activeRanking" :key="activeRanking.key">
+                <RouterLink
+                  v-for="(entry, index) in activeRanking.entries.slice(0, 5)"
+                  :key="entry.slug"
+                  :to="`/${entry.entity_type === 'project' ? 'projects' : entry.entity_type === 'agent' ? 'agents' : 'models'}/${entry.slug}`"
+                  class="rank-row compact"
+                  :class="{ 'rank-hot': entry.rank <= 3 }"
+                  :style="{ animationDelay: `${Math.min(index, 6) * 40}ms` }"
+                >
+                  <span class="rank-num" :class="{ top: entry.rank === 1, second: entry.rank === 2, third: entry.rank === 3 }">{{ entry.rank }}</span>
+                  <SourceAvatar :src="entry.avatar_url" :name="entry.name" />
+                  <span class="rank-main">
+                    <span class="rank-name" style="display: block">{{ entry.name }}</span>
+                    <span class="rank-desc" style="display: block">{{ entry.subtitle }}</span>
+                  </span>
+                  <span class="rank-heat" style="text-align: right">
+                    <span class="rank-metric" style="display: block">{{ entry.metric_label === 'Star' ? `★ ${formatCompact(entry.metric_value)}` : entry.metric_value?.toFixed(1) }}</span>
+                    <span class="rank-delta" :class="{ flat: entry.trend === 'flat' }" style="display: block">{{ entry.delta ? formatDelta(entry.delta) : '—' }}</span>
+                  </span>
+                </RouterLink>
+                <p class="chart-note">
+                  {{ rankingName(activeRanking.key, activeRanking.name) }} {{ t('home.rankMeta') }}
+                  {{ formatDate(activeRanking.calculated_at, true) }}
+                </p>
+              </div>
+            </Transition>
           </div>
         </div>
       </section>
@@ -451,3 +470,93 @@ function addToCompare(slug: string) {
     </template>
   </div>
 </template>
+
+<style scoped>
+/* Heat shimmer: only ranks 1-3 carry it, and only over the metric/delta stack.
+   The sweep moves background-position, so no box geometry is animated. */
+.rank-heat {
+  position: relative;
+}
+
+.rank-hot .rank-heat::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 60%, transparent), transparent);
+  background-size: 60% 100%;
+  background-repeat: no-repeat;
+  opacity: 0.8;
+  animation: rank-shimmer 3.6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes rank-shimmer {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+
+/* Tab change: the old list fades out first (out-in), then rows slide in on a
+   40ms stagger carried by each row's inline animation-delay. The wrapper
+   animation is what Vue measures for the enter duration. */
+.rank-swap-leave-active {
+  transition: opacity 0.14s ease;
+}
+
+.rank-swap-leave-to {
+  opacity: 0;
+}
+
+.rank-swap-enter-active {
+  animation: rank-group-in 0.5s ease both;
+}
+
+.rank-swap-enter-active .rank-row {
+  animation: rank-row-in 0.26s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes rank-group-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rank-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rank-hot .rank-heat::after {
+    animation: none;
+    opacity: 0;
+  }
+
+  .rank-swap-leave-active {
+    transition: none;
+  }
+
+  .rank-swap-enter-active {
+    animation: none;
+  }
+
+  .rank-swap-enter-active .rank-row {
+    animation: none;
+  }
+}
+</style>

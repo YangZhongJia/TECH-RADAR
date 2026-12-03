@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import BackToTop from '@/components/BackToTop.vue'
 import SearchDialog from '@/components/SearchDialog.vue'
 import LanguageMenu from '@/components/LanguageMenu.vue'
+import { useScrolled } from '@/composables/useScrolled'
 import { locales, localeSignal, setLocale, t } from '@/utils/i18n'
 import { applyTheme, readTheme, type Theme } from '@/utils/theme'
 
@@ -11,6 +12,7 @@ const route = useRoute()
 const navOpen = ref(false)
 const searchOpen = ref(false)
 const theme = ref<Theme>('dark')
+const scrolled = useScrolled(24)
 
 const nav = [
   { to: '/', label: 'nav.home', fallback: '首页', icon: 'home' },
@@ -62,15 +64,26 @@ function toggleTheme() {
   applyTheme(theme.value)
 }
 
+// The sticky nav strip above can change height (wrapped labels, a locale with
+// longer words), so its measured height drives the top bar's sticky offset.
+const navRef = ref<HTMLElement | null>(null)
+
 onMounted(() => {
   window.addEventListener('keydown', onKey)
+  const nav = navRef.value
+  if (nav) {
+    const sync = () =>
+      document.documentElement.style.setProperty('--sidebar-h', `${nav.offsetHeight}px`)
+    sync()
+    new ResizeObserver(sync).observe(nav)
+  }
   theme.value = readTheme()
 })
 </script>
 
 <template>
   <div class="shell">
-    <aside class="sidebar" :class="{ open: navOpen }" :aria-label="t('shell.mainNav')">
+    <aside ref="navRef" class="sidebar" :class="{ open: navOpen }" :aria-label="t('shell.mainNav')">
       <RouterLink to="/" class="brand" @click="navOpen = false">
         <span class="brand-mark" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -117,7 +130,7 @@ onMounted(() => {
     </aside>
 
     <div class="main">
-      <header class="topbar">
+      <header class="topbar" :class="{ 'is-scrolled': scrolled }">
         <button class="icon-btn mobile-nav-toggle" :aria-label="t('shell.openNav')" @click="navOpen = !navOpen">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" /></svg>
         </button>
@@ -214,3 +227,46 @@ onMounted(() => {
     <SearchDialog :open="searchOpen" @close="searchOpen = false" />
   </div>
 </template>
+
+<style scoped>
+/* Clear over the hero, frosted once the page moves. The blur lives on a fading
+   overlay because backdrop-filter does not interpolate reliably; animating the
+   overlay's opacity cross-fades the whole frosted layer instead. */
+.topbar {
+  /* The nav strip above is sticky; the bar parks directly beneath it, so the
+     frosted state stays observable however far the page scrolls. */
+  position: sticky;
+  top: var(--sidebar-h, 0px);
+  z-index: 30;
+  border-bottom-color: transparent;
+  transition: border-bottom-color 0.3s ease;
+}
+
+.topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.topbar.is-scrolled {
+  border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.topbar.is-scrolled::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar,
+  .topbar::before {
+    transition: none;
+  }
+}
+</style>

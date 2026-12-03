@@ -106,33 +106,43 @@ useRefreshOnVisible(load)
                     <th class="num">{{ t('rankings.colScore') }}</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr v-for="entry in current.entries" :key="`${entry.entity_type}-${entry.slug}`">
-                    <td class="num" style="text-align: left">{{ entry.rank }}</td>
-                    <td>
-                      <RouterLink
-                        :to="`/${entry.entity_type === 'project' ? 'projects' : entry.entity_type === 'agent' ? 'agents' : 'models'}/${entry.slug}`"
-                        style="display: flex; align-items: center; gap: 8px"
+                <Transition name="rank-swap" mode="out-in">
+                  <tbody :key="current.key">
+                    <tr
+                      v-for="(entry, index) in current.entries"
+                      :key="`${entry.entity_type}-${entry.slug}`"
+                      :style="{ '--i': Math.min(index, 6) }"
+                    >
+                      <td class="num" style="text-align: left">{{ entry.rank }}</td>
+                      <td>
+                        <RouterLink
+                          :to="`/${entry.entity_type === 'project' ? 'projects' : entry.entity_type === 'agent' ? 'agents' : 'models'}/${entry.slug}`"
+                          style="display: flex; align-items: center; gap: 8px"
+                        >
+                          <SourceAvatar :src="entry.avatar_url" :name="entry.name" :size="26" />
+                          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ entry.name }}</span>
+                        </RouterLink>
+                      </td>
+                      <td style="color: var(--muted); font-size: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
+                        {{ entry.subtitle || '—' }}
+                      </td>
+                      <td class="num" :class="{ 'rank-heat': entry.rank <= 3 }">{{ entry.metric_label === 'Star' ? formatCompact(entry.metric_value) : entry.metric_value?.toFixed(1) ?? '—' }}</td>
+                      <td
+                        class="num"
+                        :class="{ 'rank-heat': entry.rank <= 3 }"
+                        :style="{ color: entry.trend === 'up' ? 'var(--success)' : entry.trend === 'down' ? 'var(--error)' : 'var(--muted-dim)' }"
                       >
-                        <SourceAvatar :src="entry.avatar_url" :name="entry.name" :size="26" />
-                        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ entry.name }}</span>
-                      </RouterLink>
-                    </td>
-                    <td style="color: var(--muted); font-size: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
-                      {{ entry.subtitle || '—' }}
-                    </td>
-                    <td class="num">{{ entry.metric_label === 'Star' ? formatCompact(entry.metric_value) : entry.metric_value?.toFixed(1) ?? '—' }}</td>
-                    <td class="num" :style="{ color: entry.trend === 'up' ? 'var(--success)' : entry.trend === 'down' ? 'var(--error)' : 'var(--muted-dim)' }">
-                      {{ entry.delta ? formatDelta(entry.delta) : '—' }}
-                    </td>
-                    <td class="num">{{ entry.score.toFixed(1) }}</td>
-                  </tr>
-                  <tr v-if="!current.entries.length">
-                    <td colspan="6">
-                      <DataState state="empty" :title="t('rankings.emptyRowTitle')" :message="t('rankings.emptyRowMessage')" />
-                    </td>
-                  </tr>
-                </tbody>
+                        {{ entry.delta ? formatDelta(entry.delta) : '—' }}
+                      </td>
+                      <td class="num">{{ entry.score.toFixed(1) }}</td>
+                    </tr>
+                    <tr v-if="!current.entries.length">
+                      <td colspan="6">
+                        <DataState state="empty" :title="t('rankings.emptyRowTitle')" :message="t('rankings.emptyRowMessage')" />
+                      </td>
+                    </tr>
+                  </tbody>
+                </Transition>
               </table>
             </div>
             <p class="chart-note">{{ t('note.coverage') }}</p>
@@ -172,3 +182,96 @@ useRefreshOnVisible(load)
     </template>
   </div>
 </template>
+
+<style scoped>
+/* Heat shimmer: only the metric cell of ranks 1-3 carries it, and the sweep is a
+   background-position move so no box geometry is touched. */
+.table td.rank-heat {
+  position: relative;
+}
+
+/* The metric and delta cells sit side by side, so edge-to-edge lines join into
+   one continuous sweep across the value cluster. */
+.table td.rank-heat::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 60%, transparent), transparent);
+  background-size: 60% 100%;
+  background-repeat: no-repeat;
+  opacity: 0.8;
+  animation: rank-shimmer 3.6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes rank-shimmer {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+
+/* Tab change: the old table body fades out, the new one slides in cell by cell.
+   The root animation is what Vue measures for the enter duration; the stagger
+   itself lives on the cells. */
+.rank-swap-leave-active {
+  transition: opacity 0.14s ease;
+}
+
+.rank-swap-leave-to {
+  opacity: 0;
+}
+
+.rank-swap-enter-active {
+  animation: rank-group-in 0.5s ease both;
+}
+
+.rank-swap-enter-active > tr > td {
+  animation: rank-cell-in 0.26s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+@keyframes rank-group-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rank-cell-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table td.rank-heat::after {
+    animation: none;
+    opacity: 0;
+  }
+
+  .rank-swap-leave-active {
+    transition: none;
+  }
+
+  .rank-swap-enter-active {
+    animation: none;
+  }
+
+  .rank-swap-enter-active > tr > td {
+    animation: none;
+  }
+}
+</style>
