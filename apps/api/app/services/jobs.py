@@ -449,9 +449,10 @@ def backfill_news_translation(limit: int = 40) -> dict:
                     updated += 1
             # A discussion summary quotes the headline it was built from, so
             # translating the title alone leaves the old English subject in the
-            # body. Decide on the summary itself — the title may already be
-            # Chinese from an earlier pass — and rebuild it from the title.
-            if item.item_type == "discussion" and subject and _looks_english(item.summary or ""):
+            # body. A whole-string check cannot see it: the sentence around the
+            # quote is Chinese, so the body never "looks English". The quoted
+            # subject is what has to be checked, and rebuilt from the title.
+            if item.item_type == "discussion" and subject and _quoted_subject_is_english(item.summary or ""):
                 note = (item.summary or "").split("。", 1)
                 tail = note[1].strip() if len(note) > 1 else ""
                 item.summary = (
@@ -481,6 +482,19 @@ def _looks_english(text: str) -> bool:
     cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
     latin = sum(1 for ch in text if ch.isascii() and ch.isalpha())
     return cjk == 0 and latin > 12
+
+
+def _quoted_subject_is_english(text: str) -> bool:
+    """True when a discussion summary still quotes an English headline.
+
+    The sentence is Chinese, so a whole-string check says "translated" while the
+    quote in the middle is the untranslated headline the reader actually reads.
+    """
+    start = text.find("「")
+    end = text.find("」", start + 1)
+    if start == -1 or end == -1:
+        return False
+    return _looks_english(text[start + 1:end])
 
 
 def publish_due_reports() -> int:

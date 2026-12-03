@@ -419,3 +419,19 @@ def test_discussion_summary_keeps_its_metric_tail():
     assert "当前 7 分、1 条评论" in rebuilt
     assert "Interlock" not in rebuilt
     assert rebuilt.startswith("社区正在讨论「互锁")
+
+
+def test_quoted_subject_detects_english_inside_chinese_sentence():
+    """The quote is what the reader sees; the sentence around it hides it."""
+    from app.services.jobs import _quoted_subject_is_english
+
+    english = (
+        "社区正在讨论「Show HN: Interlock, an open shell command safety classifier」。"
+        "当前 7 分、1 条评论，热度只反映关注度。"
+    )
+    chinese = "社区正在讨论「互锁：一个开源的 shell 命令安全分类器」。当前 7 分、1 条评论。"
+
+    assert _quoted_subject_is_english(english) is True
+    assert _quoted_subject_is_english(chinese) is False
+    # No quote at all is not this function's business.
+    assert _quoted_subject_is_english("社区正在讨论一条 Hacker News 帖子。") is False
