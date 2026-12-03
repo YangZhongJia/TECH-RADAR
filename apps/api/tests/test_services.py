@@ -435,3 +435,19 @@ def test_quoted_subject_detects_english_inside_chinese_sentence():
     assert _quoted_subject_is_english(chinese) is False
     # No quote at all is not this function's business.
     assert _quoted_subject_is_english("社区正在讨论一条 Hacker News 帖子。") is False
+
+
+def test_replace_quoted_subject_keeps_surrounding_sentence():
+    """Swapping the quote must not touch the caveat after it."""
+    from app.services.jobs import _replace_quoted_subject
+
+    text = (
+        "新论文「Making Scientific Decisions Explicit in Agent-Driven Bioinformatics」。"
+        "来源分类为 research；中文为机器辅助翻译，判断请以英文原文为准，原文链接见详情页。"
+    )
+    out = _replace_quoted_subject(text, "在智能体驱动的生物信息学中使科学决策显式化")
+
+    assert "在智能体驱动的生物信息学中使科学决策显式化" in out
+    assert "Making Scientific Decisions" not in out
+    assert "来源分类为 research" in out
+    assert out.count("「") == 1 and out.count("」") == 1

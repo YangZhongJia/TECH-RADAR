@@ -460,6 +460,12 @@ def backfill_news_translation(limit: int = 40) -> dict:
                     + (tail or "热度只反映关注度，不代表技术结论。")
                 )
                 updated += 1
+            # Papers quote the original title the same way. The title was
+            # translated, so swapping the quote is enough — the surrounding
+            # sentence and its caveat are already Chinese.
+            elif item.item_type == "paper" and subject and _quoted_subject_is_english(item.summary or ""):
+                item.summary = _replace_quoted_subject(item.summary or "", subject)
+                updated += 1
             elif item.summary and _looks_english(item.summary):
                 translated = to_chinese(db, item.summary[:400])
                 if translated:
@@ -482,6 +488,15 @@ def _looks_english(text: str) -> bool:
     cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
     latin = sum(1 for ch in text if ch.isascii() and ch.isalpha())
     return cjk == 0 and latin > 12
+
+
+def _replace_quoted_subject(text: str, subject: str) -> str:
+    """Swap the quoted headline for `subject`, keeping the sentence around it."""
+    start = text.find("「")
+    end = text.find("」", start + 1)
+    if start == -1 or end == -1:
+        return text
+    return text[: start + 1] + subject + text[end:]
 
 
 def _quoted_subject_is_english(text: str) -> bool:
