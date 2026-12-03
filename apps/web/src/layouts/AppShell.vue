@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import BackToTop from '@/components/BackToTop.vue'
 import SearchDialog from '@/components/SearchDialog.vue'
 import LanguageMenu from '@/components/LanguageMenu.vue'
+import LikeButton from '@/components/LikeButton.vue'
 import { useScrolled } from '@/composables/useScrolled'
 import { locales, localeSignal, setLocale, t } from '@/utils/i18n'
 import { applyTheme, readTheme, type Theme } from '@/utils/theme'
@@ -174,6 +175,7 @@ onMounted(() => {
               <path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.7 8.7 0 1 0 20.5 14.2Z" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </button>
+          <LikeButton />
         </div>
       </header>
 

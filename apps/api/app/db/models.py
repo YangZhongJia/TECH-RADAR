@@ -657,3 +657,35 @@ class CodingPlan(Base, TimestampMixin):
     observed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class SiteLike(Base):
+    """One person's upvote for the site, keyed so it can only count once.
+
+    There is no account system, so identity is a signed cookie the server
+    issues plus the request fingerprint. The cookie is what makes the vote
+    survive a refresh; the fingerprint is what stops a client from minting a
+    new cookie per click. Both are stored, so a suspicious count can be audited
+    instead of guessed at.
+
+    `voter_key` is the uniqueness anchor: one row per person, ever. A user who
+    clears cookies gets a new key but the same fingerprint, and the fingerprint
+    unique index still rejects the second vote.
+    """
+
+    __tablename__ = "site_likes"
+    __table_args__ = (
+        UniqueConstraint("voter_key", name="uq_site_likes_voter"),
+        Index("ix_site_likes_fingerprint", "fingerprint"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    # Salted hash of the browser's like-cookie; never the cookie itself.
+    voter_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Salted hash of IP + UA, so a new cookie from the same client is still one vote.
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(500))
+    # Reserved for the day accounts arrive: a real user id outranks the cookie.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

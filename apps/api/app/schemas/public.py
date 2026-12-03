@@ -459,6 +459,14 @@ class FeedbackIn(BaseModel):
     contact: str | None = Field(default=None, max_length=200)
 
 
+class LikesOut(BaseModel):
+    """The site's vote total, and whether this visitor already counted."""
+
+    total: int
+    liked: bool
+    observed_at: datetime
+
+
 class FeedbackOut(BaseModel):
     status: str
 

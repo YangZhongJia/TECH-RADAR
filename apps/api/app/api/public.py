@@ -21,6 +21,7 @@ from app.schemas.public import (
     FeedbackIn,
     FeedbackOut,
     IntelligenceDetail,
+    LikesOut,
     Meta,
     MetricSeries,
     ModelDetail,
@@ -29,6 +30,7 @@ from app.schemas.public import (
     SubmissionIn,
     SubmissionOut,
 )
+from app.services import likes as likes_service
 from app.services import queries
 from app.services.visitors import classify, client_ip
 
@@ -461,6 +463,24 @@ def create_submission(payload: SubmissionIn, request: Request, db: Session = Dep
     db.add(row)
     db.commit()
     return envelope(request, SubmissionOut(status=row.status, repo_full_name=full_name))
+
+
+@router.get("/likes")
+def get_likes(request: Request, db: Session = Depends(get_db)):
+    """Current total, and whether this browser already voted."""
+    state = likes_service.current_state(request, db)
+    return envelope(request, LikesOut(**likes_service.state_payload(state)))
+
+
+@router.post("/likes")
+def create_like(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Count one vote per person.
+
+    The request body is ignored on purpose: a client that could send a total
+    could also send a fake one. The server reads its own table and returns that.
+    """
+    state = likes_service.add_like(request, db, response)
+    return envelope(request, LikesOut(**likes_service.state_payload(state)))
 
 
 @router.post("/feedback", status_code=201)

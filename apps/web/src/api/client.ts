@@ -10,6 +10,7 @@ import type {
   Envelope,
   IntelligenceCardData,
   IntelligenceDetailData,
+  LikesData,
   MetricSeries,
   ModelData,
   ModelDetailData,
@@ -131,6 +132,9 @@ export interface ProjectQuery {
 
 export const api = {
   overview: () => request<OverviewData>('/home/overview'),
+  // No body: the server owns the total and derives identity from the request.
+  likes: () => request<LikesData>('/likes'),
+  like: () => request<LikesData>('/likes', { method: 'POST' }),
   categories: () => request<Category[]>('/categories'),
   projects: (params: ProjectQuery = {}) =>
     request<ProjectCardData[]>(`/projects${qs(params as Record<string, string | number | boolean | undefined>)}`),

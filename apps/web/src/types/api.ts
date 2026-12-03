@@ -481,3 +481,9 @@ export interface ModelPriceBoard {
   observed_at: string | null
   blend_note: string
 }
+
+export interface LikesData {
+  total: number
+  liked: boolean
+  observed_at: string
+}
