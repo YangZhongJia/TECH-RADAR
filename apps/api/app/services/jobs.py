@@ -447,7 +447,19 @@ def backfill_news_translation(limit: int = 40) -> dict:
                 if translated:
                     item.title = (prefix + translated)[:290]
                     updated += 1
-            if item.summary and _looks_english(item.summary):
+            # A discussion summary quotes the headline it was built from, so
+            # translating the title alone leaves the old English subject in the
+            # body. Decide on the summary itself — the title may already be
+            # Chinese from an earlier pass — and rebuild it from the title.
+            if item.item_type == "discussion" and subject and _looks_english(item.summary or ""):
+                note = (item.summary or "").split("。", 1)
+                tail = note[1].strip() if len(note) > 1 else ""
+                item.summary = (
+                    f"社区正在讨论「{subject}」。"
+                    + (tail or "热度只反映关注度，不代表技术结论。")
+                )
+                updated += 1
+            elif item.summary and _looks_english(item.summary):
                 translated = to_chinese(db, item.summary[:400])
                 if translated:
                     item.summary = translated

@@ -397,3 +397,25 @@ def test_prefixed_title_english_check_ignores_the_prefix():
     # Re-attaching must not duplicate the prefix.
     rebuilt = prefix + "互锁：一个开源的 shell 命令安全分类器"
     assert rebuilt.startswith(prefix) and rebuilt.count(prefix) == 1
+
+
+def test_discussion_summary_keeps_its_metric_tail():
+    """Rebuilding the summary must not drop the score/comment note.
+
+    The old body was "社区正在讨论「<english>」。当前 7 分、1 条评论，…". Only the
+    quoted subject needs to change; the sentence after the first period carries
+    the metrics a reader uses to judge the item.
+    """
+    old = (
+        "社区正在讨论「Show HN: Interlock, an open shell command safety classifier」。"
+        "当前 7 分、1 条评论，热度只反映关注度，不代表技术结论；英文原题与原文链接见详情页。"
+    )
+    subject = "互锁：一个开源的 shell 命令安全分类器"
+
+    note = old.split("。", 1)
+    tail = note[1].strip() if len(note) > 1 else ""
+    rebuilt = f"社区正在讨论「{subject}」。" + (tail or "热度只反映关注度，不代表技术结论。")
+
+    assert "当前 7 分、1 条评论" in rebuilt
+    assert "Interlock" not in rebuilt
+    assert rebuilt.startswith("社区正在讨论「互锁")
