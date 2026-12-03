@@ -12,7 +12,6 @@ import { metricLabel, metricWindow, rankingName, reportHeading } from '@/utils/l
 import BaseChart from '@/components/BaseChart.vue'
 import CountUpValue from '@/components/CountUpValue.vue'
 import DataState from '@/components/DataState.vue'
-import RadarGlobe from '@/components/RadarGlobe.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
 import TopicGrid from '@/components/TopicGrid.vue'
 import type { Topic } from '@/types/api'
@@ -63,18 +62,6 @@ const activeRanking = computed<RankingData | undefined>(
 )
 
 const reportDate = computed(() => data.value?.report_date ?? null)
-
-// True once the hero's WebGL globe is actually drawing; the static cut-out is
-// only the fallback for a missing context or a reduced-motion preference.
-const globeLive = ref(false)
-
-// The globe plots the project ranking this view already loaded, so it never
-// issues a second overview request for the same snapshot.
-const globeEntries = computed(() => {
-  const ranking =
-    data.value?.rankings.find((r) => r.entity_type === 'project') ?? data.value?.rankings[0]
-  return ranking?.entries ?? []
-})
 
 const chartOption = computed<EChartsCoreOption>(() => {
   const labels = trend.value?.labels ?? []
@@ -183,12 +170,11 @@ function addToCompare(slug: string) {
       <section ref="heroRef" class="hero tilt glass">
         <div class="hero-glow" aria-hidden="true"></div>
         <div class="hero-media" aria-hidden="true">
-          <picture v-if="!globeLive">
+          <picture>
             <source srcset="/media/earth.webp" type="image/webp" />
             <img src="/media/earth.png" alt="" width="1024" height="1024" decoding="async" />
           </picture>
         </div>
-        <RadarGlobe :entries="globeEntries" @live="globeLive = true" />
         <div class="hero-inner">
           <div class="hero-copy">
             <span class="hero-date">
