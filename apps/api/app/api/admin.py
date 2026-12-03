@@ -25,6 +25,7 @@ from app.db.models import (
     CollectionRun,
     DailyReport,
     DataSource,
+    Feedback,
     IntelligenceItem,
     PageView,
     Project,
@@ -39,6 +40,7 @@ from app.schemas.public import (
     AnalyticsDay,
     AnalyticsPath,
     Envelope,
+    FeedbackRow,
     LoginIn,
     ReviewDecision,
     ReviewDetail,
@@ -623,6 +625,39 @@ def ensure_admin_user(db: Session) -> None:
         password_hash = hash_password(settings.admin_password)
     db.add(AdminUser(email=email, display_name="管理员", password_hash=password_hash, role="admin"))
     db.commit()
+
+
+@router.get("/feedback")
+def feedback_queue(
+    request: Request,
+    status: str = Query("pending", max_length=30),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    """Messages visitors left through the footer form.
+
+    Newest first: a fresh complaint is more urgent than an old one, and the
+    operator reads the top of this list, not the bottom.
+    """
+    query = select(Feedback).order_by(Feedback.created_at.desc()).limit(limit)
+    if status != "all":
+        query = query.where(Feedback.status == status)
+    rows = db.execute(query).scalars().all()
+    return envelope(
+        request,
+        [
+            FeedbackRow(
+                id=str(row.id),
+                category=row.category,
+                message=row.message,
+                page_path=row.page_path,
+                contact=row.contact,
+                status=row.status,
+                created_at=row.created_at,
+            )
+            for row in rows
+        ],
+    )
 
 
 @router.get("/analytics")

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRefreshOnVisible } from '@/composables/useRefreshOnVisible'
 import { RouterLink } from 'vue-router'
 import { api, ApiError } from '@/api/client'
@@ -22,6 +22,29 @@ function itemLink(item: IntelligenceCardData): string {
 function stat(key: string): number {
   const value = report.value?.stats[key]
   return typeof value === 'number' ? value : 0
+}
+
+// A stat card doubles as a filter: the count is the affordance, and clicking it
+// narrows the list to that section. `null` means "everything".
+const activeSection = ref<string | null>(null)
+
+// Each card names the section it filters to; a card with no matching section
+// still shows its count but the click is a no-op, which is honest.
+const FILTER_CARDS = [
+  { key: 'project', stat: 'projects', label: 'daily.statProjects', window: 'daily.statProjectsWindow' },
+  { key: 'discussion', stat: 'discussions', label: 'daily.statDiscussions', window: 'daily.statDiscussionsWindow' },
+  { key: 'paper', stat: 'papers', label: 'daily.statPapers', window: 'daily.statPapersWindow' },
+  { key: 'ai_news', stat: 'news', label: 'daily.statNews', window: 'daily.statNewsWindow' },
+] as const
+
+const visibleSections = computed(() => {
+  const all = report.value?.sections ?? []
+  if (!activeSection.value) return all
+  return all.filter((section) => section.section_key === activeSection.value)
+})
+
+function toggleSection(key: string) {
+  activeSection.value = activeSection.value === key ? null : key
 }
 
 async function load() {
@@ -127,34 +150,34 @@ useRefreshOnVisible(load)
             </div>
 
             <section class="metric-strip" :aria-label="t('daily.dailyStats')">
-              <article class="metric">
+              <button
+                type="button"
+                class="metric metric-filter"
+                :class="{ active: activeSection === null }"
+                :aria-pressed="activeSection === null"
+                @click="activeSection = null"
+              >
                 <div style="min-width: 0">
                   <div class="metric-value">{{ formatNumber(stat('items')) }}</div>
                   <div class="metric-label">{{ t('daily.statItems') }}</div>
                   <div class="metric-window">{{ t('daily.statItemsWindow') }}</div>
                 </div>
-              </article>
-              <article class="metric">
+              </button>
+              <button
+                v-for="entry in FILTER_CARDS"
+                :key="entry.key"
+                type="button"
+                class="metric metric-filter"
+                :class="{ active: activeSection === entry.key }"
+                :aria-pressed="activeSection === entry.key"
+                @click="toggleSection(entry.key)"
+              >
                 <div style="min-width: 0">
-                  <div class="metric-value">{{ formatNumber(stat('projects')) }}</div>
-                  <div class="metric-label">{{ t('daily.statProjects') }}</div>
-                  <div class="metric-window">{{ t('daily.statProjectsWindow') }}</div>
+                  <div class="metric-value">{{ formatNumber(stat(entry.stat)) }}</div>
+                  <div class="metric-label">{{ t(entry.label) }}</div>
+                  <div class="metric-window">{{ t(entry.window) }}</div>
                 </div>
-              </article>
-              <article class="metric">
-                <div style="min-width: 0">
-                  <div class="metric-value">{{ formatNumber(stat('discussions')) }}</div>
-                  <div class="metric-label">{{ t('daily.statDiscussions') }}</div>
-                  <div class="metric-window">{{ t('daily.statDiscussionsWindow') }}</div>
-                </div>
-              </article>
-              <article class="metric">
-                <div style="min-width: 0">
-                  <div class="metric-value">{{ formatNumber(stat('papers')) }}</div>
-                  <div class="metric-label">{{ t('daily.statPapers') }}</div>
-                  <div class="metric-window">{{ t('daily.statPapersWindow') }}</div>
-                </div>
-              </article>
+              </button>
               <article class="metric">
                 <div style="min-width: 0">
                   <div class="metric-value">{{ report.stats.partial === true ? t('daily.statusRunning') : t('daily.statusComplete') }}</div>
@@ -178,7 +201,7 @@ useRefreshOnVisible(load)
             />
 
             <section
-              v-for="section in report.sections"
+              v-for="section in visibleSections"
               :key="section.section_key"
               class="panel"
               style="margin-top: var(--gap)"

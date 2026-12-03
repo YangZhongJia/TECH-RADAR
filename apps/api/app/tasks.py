@@ -8,7 +8,7 @@ from celery.schedules import crontab
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.services.jobs import build_daily_report, run_all_collections, run_collection
+from app.services.jobs import auto_publish, build_daily_report, run_all_collections, run_collection
 from app.services.ranking import compute_rankings
 
 logger = logging.getLogger("techradar.tasks")
@@ -39,6 +39,9 @@ celery_app.conf.update(
         "collect-github": {"task": "techradar.collect", "schedule": crontab(minute=15, hour="*/3"), "args": ("github",)},
         "collect-huggingface": {"task": "techradar.collect", "schedule": crontab(minute=5, hour="*/6"), "args": ("huggingface",)},
         "collect-arxiv": {"task": "techradar.collect", "schedule": crontab(minute=30, hour=2), "args": ("arxiv",)},
+        # Publisher headlines land overnight so the morning page is already
+        # fresh; the trade press publishes on US time, which is our night.
+        "collect-ai-news": {"task": "techradar.collect", "schedule": crontab(minute=45, hour=3), "args": ("ai_news",)},
         "collect-swebench": {"task": "techradar.collect", "schedule": crontab(minute=45, hour=4), "args": ("swebench",)},
         # Provider price cards change on release, not hourly; once a day is enough
         # and the catalogue is a single 5 MB file.
@@ -48,6 +51,16 @@ celery_app.conf.update(
         "rankings": {"task": "techradar.rankings", "schedule": crontab(minute=0, hour="*/6")},
         # 23:55 Shanghai: the day's collections are in, and the report still
         # belongs to today. build_daily_report() fills in "today" itself.
+        # Auto-review runs twice: mid-afternoon so the site is current during the
+        # day, and just before the report so the report has something to count.
+        "auto-publish-noon": {
+            "task": "techradar.auto_publish",
+            "schedule": crontab(minute=20, hour=13),
+        },
+        "auto-publish-evening": {
+            "task": "techradar.auto_publish",
+            "schedule": crontab(minute=35, hour=23),
+        },
         "daily-report": {"task": "techradar.daily_report", "schedule": crontab(minute=55, hour=23)},
         # LLM work runs inside the provider's off-peak window (Beijing
         # 00:30-08:30) where the same tokens cost less. Deep analysis is the
@@ -97,8 +110,17 @@ def rankings() -> dict:
         db.close()
 
 
+@celery_app.task(name="techradar.auto_publish")
+def auto_publish_task() -> dict:
+    """Promote the strongest pending items so the site keeps moving unattended."""
+    return auto_publish()
+
+
 @celery_app.task(name="techradar.daily_report")
 def daily_report() -> dict:
+    # Review first: the report only counts published items, so building it
+    # before the queue is drained would produce an empty day every time.
+    auto_publish()
     return build_daily_report()
 
 

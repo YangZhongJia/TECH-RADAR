@@ -55,6 +55,7 @@ SECTIONS = {
     "model": "模型动态",
     "discussion": "社区讨论",
     "paper": "论文与文档",
+    "ai_news": "AI 热点新闻",
 }
 
 
@@ -449,7 +450,7 @@ def create_intelligence_for_article(db: Session, source: DataSource, article: Ar
         subject = title.strip()
         # The arXiv abstract is the only real content this source gives us, so
         # lead with a translated version of it instead of a provenance template.
-        abstract = (article.summary or "").strip()
+        abstract = (article.summary_zh or "").strip()
         lead = ""
         if abstract:
             from app.services.translate import to_chinese
@@ -462,6 +463,49 @@ def create_intelligence_for_article(db: Session, source: DataSource, article: Ar
             "判断请以英文原文为准，原文链接见详情页。"
         )
         display_title = f"新论文：{title}"
+    if source.key == "ai_news":
+        # Publisher headline: the title is the story, the feed blurb is context.
+        blurb = (article.summary_zh or "").strip()
+        summary = f"{title.strip()}" + (f"\n\n{blurb[:300]}" if blurb else "")
+        display_title = title[:290]
+        summary_en = blurb[:400] if blurb else title[:290]
+        title_en = title[:290]
+        item = IntelligenceItem(
+            slug=_unique_slug(db, f"{slugify(title)[:120]}-{article.external_id[-8:]}"),
+            title=display_title,
+            summary=summary,
+            title_en=title_en,
+            summary_en=summary_en,
+            body_md=(
+                "本条目收录公开报道的标题与摘要，平台未转载正文，请阅读原文。"
+                f"\n\n[查看原文]({article.canonical_url})"
+            ),
+            body_md_en=(
+                "This entry carries the headline and blurb of a public report. "
+                "The full article is not mirrored; read it at the source."
+                f"\n\n[Read the original]({article.canonical_url})"
+            ),
+            category=article.category_key,
+            tags=["AI", "新闻"],
+            why_it_matters="媒体报道反映行业关注点，具体技术细节请以原文与官方发布为准。",
+            item_type="ai_news",
+            entity_type="article",
+            entity_id=article.id,
+            source_refs=[
+                {
+                    "name": article.author or source.name,
+                    "url": article.canonical_url,
+                    "observed_at": article.fetched_at.isoformat(),
+                }
+            ],
+            ai_generated=False,
+            confidence=0.9,
+            status="in_review",
+            source_published_at=article.published_at,
+            collected_at=now,
+        )
+        db.add(item)
+        return item
     if source.key == "hackernews":
         summary_en = (
             f"The community is discussing \u201c{title.strip()}\u201d. "
@@ -470,7 +514,7 @@ def create_intelligence_for_article(db: Session, source: DataSource, article: Ar
         )
         title_en = title[:290]
     else:
-        abstract_en = (article.summary or "").strip()
+        abstract_en = (article.summary_zh or "").strip()
         summary_en = (
             (abstract_en[:400] + "\n\n" if abstract_en else "")
             + f"Source category {article.category_key}. "

@@ -449,6 +449,32 @@ class SubmissionOut(BaseModel):
     repo_full_name: str
 
 
+FEEDBACK_CATEGORIES = ("correction", "suggestion", "bug", "other")
+
+
+class FeedbackIn(BaseModel):
+    category: str = Field(default="other", max_length=30)
+    message: str = Field(min_length=4, max_length=4000)
+    page_path: str | None = Field(default=None, max_length=300)
+    contact: str | None = Field(default=None, max_length=200)
+
+
+class FeedbackOut(BaseModel):
+    status: str
+
+
+class FeedbackRow(BaseModel):
+    """One message as the operator sees it."""
+
+    id: str
+    category: str
+    message: str
+    page_path: str | None
+    contact: str | None
+    status: str
+    created_at: datetime
+
+
 class AnalyticsDay(BaseModel):
     view_date: date
     visitors: int

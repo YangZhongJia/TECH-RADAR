@@ -407,6 +407,16 @@ export interface VisitorRowData {
   last_seen_at: string
 }
 
+export interface FeedbackRowData {
+  id: string
+  category: string
+  message: string
+  page_path: string | null
+  contact: string | null
+  status: string
+  created_at: string
+}
+
 export interface AdminAnalyticsData {
   today_visitors: number
   today_views: number

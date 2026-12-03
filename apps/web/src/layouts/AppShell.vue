@@ -217,7 +217,7 @@ onMounted(() => {
               <li><RouterLink to="/about#terms">{{ t('shell.svcTerms') }}</RouterLink></li>
               <li><RouterLink to="/about#privacy">{{ t('shell.svcPrivacy') }}</RouterLink></li>
               <li><RouterLink to="/about#contact">{{ t('shell.footContact') }}</RouterLink></li>
-              <li><RouterLink to="/submit">{{ t('shell.svcFeedback') }}</RouterLink></li>
+              <li><RouterLink to="/feedback">{{ t('shell.svcFeedback') }}</RouterLink></li>
               <li><a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">{{ t('shell.svcSitemap') }}</a></li>
             </ul>
           </div>

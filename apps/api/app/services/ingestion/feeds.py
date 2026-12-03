@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from typing import Any
@@ -144,6 +145,22 @@ class ArxivAdapter(SourceAdapter):
 
 
 def normalize_article(source_key: str, item: dict[str, Any]) -> dict[str, Any]:
+    if source_key == "ai_news":
+        summary = item.get("summary") or ""
+        return {
+            "external_id": item["id"],
+            "title_original": item.get("title") or "",
+            "canonical_url": item["url"],
+            "author": item.get("outlet"),
+            "published_at": (
+                datetime.fromisoformat(item["published"]) if item.get("published") else None
+            ),
+            "category_key": "ai",
+            "score": None,
+            "comments": None,
+            "hash": content_hash(item.get("title") or "", item["url"]),
+            "summary": summary,
+        }
     if source_key == "hackernews":
         published = datetime.fromtimestamp(item["time"], tz=UTC) if item.get("time") else None
         title = item.get("title") or ""
@@ -188,3 +205,99 @@ def _license_of(model: dict[str, Any]) -> str | None:
             return tag.split(":", 1)[1]
     card = model.get("cardData") or {}
     return card.get("license")
+
+
+class AINewsAdapter(SourceAdapter):
+    """Headlines about AI and large models, from publisher RSS feeds.
+
+    Hacker News covers what developers are discussing; this covers what the
+    trade press is reporting. Both matter and they rarely overlap. Feeds are
+    read in one pass and merged, so a story carried by two outlets still enters
+    once per outlet (the pipeline dedupes on canonical URL).
+    """
+
+    source_key = "ai_news"
+    item_type = "ai_news"
+
+    # Publisher feeds only: aggregators would double-count what HN already gives us.
+    FEEDS = (
+        ("TechCrunch AI", "https://techcrunch.com/category/artificial-intelligence/feed/"),
+        ("VentureBeat AI", "https://venturebeat.com/category/ai/feed/"),
+        ("The Verge AI", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),
+        ("MIT Tech Review", "https://www.technologyreview.com/feed/"),
+    )
+
+    async def fetch(self, cursor: str | None = None) -> FetchBatch:
+        items: list[dict[str, Any]] = []
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(20.0),
+            headers={"User-Agent": "TECH-RADAR/1.0 (+https://www.chidan365.cn)"},
+        ) as client:
+            for outlet, url in self.FEEDS:
+                try:
+                    response = await self._get(client, url, accept="application/rss+xml")
+                except Exception:  # noqa: BLE001 - one dead feed must not stop the rest
+                    continue
+                items.extend(self._parse(response.text, outlet))
+        # Newest first, capped: a day's news, not an archive.
+        items.sort(key=lambda i: i.get("published") or "", reverse=True)
+        return FetchBatch(items=items[:40], request_count=self.requests)
+
+    def _parse(self, text: str, outlet: str) -> list[dict[str, Any]]:
+        """Read RSS 2.0 or Atom without a feed library.
+
+        Both shapes appear across these four outlets; a small reader is cheaper
+        than a dependency for two element names.
+        """
+        try:
+            root = ET.fromstring(text)
+        except ET.ParseError:
+            return []
+        ns = {"atom": "http://www.w3.org/2005/Atom"}
+        out: list[dict[str, Any]] = []
+        entries = root.findall(".//item") or root.findall(".//atom:entry", ns)
+        for entry in entries:
+            title = (entry.findtext("title") or entry.findtext("atom:title", default="", namespaces=ns) or "").strip()
+            link = entry.findtext("link")
+            if not link:
+                node = entry.find("atom:link", ns)
+                link = node.get("href") if node is not None else None
+            if not title or not link:
+                continue
+            published = (
+                entry.findtext("pubDate")
+                or entry.findtext("atom:published", default=None, namespaces=ns)
+                or entry.findtext("atom:updated", default=None, namespaces=ns)
+            )
+            summary = (
+                entry.findtext("description")
+                or entry.findtext("atom:summary", default="", namespaces=ns)
+                or ""
+            )
+            out.append(
+                {
+                    "id": link,
+                    "title": title,
+                    "url": link,
+                    "published": _rfc822_to_iso(published),
+                    "summary": _strip_tags(summary)[:400],
+                    "outlet": outlet,
+                }
+            )
+        return out
+
+
+def _strip_tags(value: str) -> str:
+    return re.sub(r"<[^>]+>", "", value or "").replace("&nbsp;", " ").strip()
+
+
+def _rfc822_to_iso(value: str | None) -> str | None:
+    """RSS dates are RFC 822; the rest of the pipeline speaks ISO 8601."""
+    if not value:
+        return None
+    for fmt in ("%a, %d %b %Y %H:%M:%S %z", "%a, %d %b %Y %H:%M:%S %Z"):
+        try:
+            return datetime.strptime(value.strip(), fmt).astimezone(UTC).isoformat()
+        except ValueError:
+            continue
+    return None

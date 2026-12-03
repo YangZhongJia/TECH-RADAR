@@ -1778,3 +1778,31 @@ button {
     transition: none;
   }
 }
+
+/* ---------- daily stat filters ---------- */
+
+/* The stat cards double as filters, so they need to look pressable without
+   turning into buttons: same card, a pointer and a resting border that only
+   lights up on hover or while active. */
+.metric-filter {
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.metric-filter:hover {
+  border-color: var(--border-strong);
+}
+
+.metric-filter.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metric-filter {
+    transition: none;
+  }
+}

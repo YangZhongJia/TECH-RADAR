@@ -32,6 +32,7 @@ const router = createRouter({
     { path: '/methodology', redirect: { name: 'not-found' } },
     { path: '/about', name: 'about', component: () => import('@/views/AboutView.vue') },
     { path: '/submit', name: 'submit', component: () => import('@/views/SubmitView.vue') },
+    { path: '/feedback', name: 'feedback', component: () => import('@/views/FeedbackView.vue') },
     { path: '/admin/login', name: 'admin-login', component: () => import('@/views/admin/AdminLogin.vue') },
     { path: '/admin', name: 'admin', component: () => import('@/views/admin/AdminLayout.vue'), meta: { requiresAuth: true }, children: [
       { path: '', name: 'admin-overview', component: () => import('@/views/admin/AdminOverview.vue') },
@@ -39,6 +40,7 @@ const router = createRouter({
       { path: 'sources', name: 'admin-sources', component: () => import('@/views/admin/AdminSources.vue') },
       { path: 'tasks', name: 'admin-tasks', component: () => import('@/views/admin/AdminTasks.vue') },
       { path: 'analytics', name: 'admin-analytics', component: () => import('@/views/admin/AdminAnalytics.vue') },
+      { path: 'feedback', name: 'admin-feedback', component: () => import('@/views/admin/AdminFeedback.vue') },
       { path: 'reports', name: 'admin-reports', component: () => import('@/views/admin/AdminReports.vue') },
     ] },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
@@ -104,6 +106,7 @@ const titleKeys: Record<string, string> = {
   methodology: 'title.methodology',
   about: 'title.about',
   submit: 'title.submit',
+  feedback: 'title.feedback',
   admin: 'title.admin',
   'admin-analytics': 'title.adminAnalytics',
 }

@@ -12,11 +12,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.db.models import Agent, AIModel, PageView, Project, RankingDefinition, Submission
+from app.db.models import Agent, AIModel, Feedback, PageView, Project, RankingDefinition, Submission
 from app.db.session import get_db
 from app.schemas.public import (
+    FEEDBACK_CATEGORIES,
     DailyReportOut,
     Envelope,
+    FeedbackIn,
+    FeedbackOut,
     IntelligenceDetail,
     Meta,
     MetricSeries,
@@ -458,6 +461,32 @@ def create_submission(payload: SubmissionIn, request: Request, db: Session = Dep
     db.add(row)
     db.commit()
     return envelope(request, SubmissionOut(status=row.status, repo_full_name=full_name))
+
+
+@router.post("/feedback", status_code=201)
+def create_feedback(payload: FeedbackIn, request: Request, db: Session = Depends(get_db)):
+    """Accept a message for the operators.
+
+    Free text, so there is no dedupe: two identical complaints from one person
+    are two data points, and a repeat usually means the first one went unanswered.
+    """
+    category = payload.category if payload.category in FEEDBACK_CATEGORIES else "other"
+    message = payload.message.strip()
+    if len(message) < 4:
+        raise AppError("FEEDBACK_TOO_SHORT", "请再多写几个字，方便我们判断问题。")
+    row = Feedback(
+        category=category,
+        message=message,
+        page_path=(payload.page_path or "").strip()[:300] or None,
+        contact=(payload.contact or "").strip()[:200] or None,
+        submitter_ip=client_ip(
+            request.headers.get("x-forwarded-for"),
+            request.client.host if request.client else None,
+        ),
+    )
+    db.add(row)
+    db.commit()
+    return envelope(request, FeedbackOut(status=row.status))
 
 
 @router.post("/pageviews", status_code=204)

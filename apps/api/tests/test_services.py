@@ -322,3 +322,45 @@ def test_datacentre_and_private_addresses_are_not_readers():
     assert classify("34.120.5.5", chrome) == (True, "ip:datacentre")
     assert classify("192.168.1.10", chrome) == (True, "ip:private")
     assert classify("93.184.216.34", chrome) == (False, None)
+
+
+def test_ai_news_feed_parsing_handles_rss_and_atom():
+    """Both feed shapes appear across the outlets, so both must parse."""
+    from app.services.ingestion.feeds import AINewsAdapter
+
+    rss = """<?xml version="1.0"?><rss><channel><item>
+      <title>RSS headline</title><link>https://example.com/a</link>
+      <pubDate>Tue, 02 Dec 2026 10:00:00 +0000</pubDate>
+      <description>&lt;p&gt;Blurb&lt;/p&gt;</description>
+    </item></channel></rss>"""
+    atom = """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><title>Atom headline</title>
+        <link href="https://example.com/b"/>
+        <published>2026-12-02T11:00:00Z</published>
+        <summary>Atom blurb</summary>
+      </entry></feed>"""
+
+    adapter = AINewsAdapter()
+    rss_items = adapter._parse(rss, "Outlet A")
+    atom_items = adapter._parse(atom, "Outlet B")
+
+    assert rss_items[0]["title"] == "RSS headline"
+    assert rss_items[0]["summary"] == "Blurb"  # tags stripped
+    assert rss_items[0]["published"].startswith("2026-12-02")
+    assert atom_items[0]["title"] == "Atom headline"
+    assert atom_items[0]["url"] == "https://example.com/b"
+
+
+def test_ai_news_section_has_its_own_label():
+    from app.services.ingestion.pipeline import section_for
+
+    assert section_for("ai_news") == "AI 热点新闻"
+
+
+def test_auto_publish_keeps_low_confidence_items_in_review():
+    """The whole point of the bar: doubtful items must wait for a human."""
+    from app.services.jobs import AUTO_MIN_CONFIDENCE, AUTO_MIN_STARS
+
+    # Guards against a future edit that quietly lowers the gate to zero.
+    assert AUTO_MIN_CONFIDENCE >= 0.7
+    assert AUTO_MIN_STARS >= 1000

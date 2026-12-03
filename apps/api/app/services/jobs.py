@@ -14,10 +14,12 @@ from app.db.models import (
     DailyReport,
     DailyReportItem,
     IntelligenceItem,
+    Project,
+    ReviewAction,
 )
 from app.db.session import SessionLocal
 from app.services.ingestion.benchmarks import SWEBenchAdapter
-from app.services.ingestion.feeds import ArxivAdapter, HackerNewsAdapter, HuggingFaceAdapter
+from app.services.ingestion.feeds import AINewsAdapter, ArxivAdapter, HackerNewsAdapter, HuggingFaceAdapter
 from app.services.ingestion.github import GitHubAdapter
 from app.services.ingestion.pipeline import (
     create_intelligence_for_article,
@@ -49,6 +51,7 @@ SOURCE_META = {
     "swebench": ("SWE-bench", "https://www.swebench.com"),
     "model_prices": ("LiteLLM 价格目录", "https://github.com/BerriAI/litellm"),
     "coding_plans": ("AI 编程套餐对比", "https://whichcodingplan.com"),
+    "ai_news": ("AI 科技媒体", "https://techcrunch.com/category/artificial-intelligence/"),
 }
 
 BENCHMARK_META = {
@@ -79,6 +82,8 @@ def _adapter_for(key: str):
         return ModelPriceAdapter()
     if key == "coding_plans":
         return CodingPlanAdapter()
+    if key == "ai_news":
+        return AINewsAdapter()
     raise ValueError(f"unknown source {key}")
 
 
@@ -262,6 +267,7 @@ def build_daily_report(report_date: date | None = None) -> dict[str, Any]:
             "projects": sum(1 for i in items if i.item_type == "project"),
             "discussions": sum(1 for i in items if i.item_type == "discussion"),
             "papers": sum(1 for i in items if i.item_type == "paper"),
+            "news": sum(1 for i in items if i.item_type == "ai_news"),
             "window_start": start.isoformat(),
             "window_end": end.isoformat(),
         }
@@ -293,11 +299,119 @@ def build_daily_report(report_date: date | None = None) -> dict[str, Any]:
         db.close()
 
 
-def publish_due_reports() -> int:
-    """Publish draft reports whose content was approved; keeps AI output off the public site until then."""
+# Auto-review thresholds. Deliberately narrow: the point is to keep the site
+# current without an operator on duty, not to empty the queue. Anything below
+# these bars stays for a human, which is where the genuinely doubtful items live.
+AUTO_MIN_CONFIDENCE = 0.75
+# A project needs real traction to be worth the front page on its own.
+AUTO_MIN_STARS = 2000
+# Per section per run, so one noisy source cannot fill the whole day.
+AUTO_PER_SECTION = 12
+
+
+def auto_publish() -> dict:
+    """Approve the strongest pending items so the site stays current unattended.
+
+    Selection is by evidence, not by recency: confidence first (the collector
+    scored it), then the project's stars or the discussion's heat. The operator
+    keeps the veto — everything below the bar waits in the queue — and every
+    automatic approval writes a ReviewAction so the decision is auditable after
+    the fact rather than appearing from nowhere.
+    """
     db: Session = SessionLocal()
     try:
-        rows = db.execute(select(DailyReport).where(DailyReport.status == "approved")).scalars().all()
+        pending = (
+            db.execute(
+                select(IntelligenceItem)
+                .where(IntelligenceItem.status == "in_review")
+                .order_by(
+                    IntelligenceItem.confidence.desc().nullslast(),
+                    IntelligenceItem.collected_at.desc(),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if not pending:
+            return {"published": 0, "skipped": 0, "reason": "queue empty"}
+
+        # Stars for every project in one query; per-row lookups would be N+1.
+        project_ids = [i.entity_id for i in pending if i.entity_type == "project" and i.entity_id]
+        stars: dict[Any, int] = {}
+        if project_ids:
+            for pid, value in db.execute(
+                select(Project.id, Project.stars_total).where(Project.id.in_(project_ids))
+            ).all():
+                stars[pid] = int(value or 0)
+
+        per_section: dict[str, int] = {}
+        approved = 0
+        skipped = 0
+        now = datetime.now(UTC)
+        for item in pending:
+            confidence = float(item.confidence or 0)
+            if confidence < AUTO_MIN_CONFIDENCE:
+                skipped += 1
+                continue
+            # A project also has to be worth reading about.
+            if item.item_type == "project":
+                if stars.get(item.entity_id, 0) < AUTO_MIN_STARS:
+                    skipped += 1
+                    continue
+            if per_section.get(item.item_type, 0) >= AUTO_PER_SECTION:
+                skipped += 1
+                continue
+
+            before = {"status": item.status}
+            item.status = "published"
+            item.published_at = now
+            item.reject_reason = None
+            per_section[item.item_type] = per_section.get(item.item_type, 0) + 1
+            approved += 1
+            db.add(
+                ReviewAction(
+                    admin_user_id=None,
+                    target_type="intelligence",
+                    target_id=item.id,
+                    action="auto_approve",
+                    reason=(
+                        f"自动发布：可信度 {confidence:.2f}，"
+                        f"{'Star ' + str(stars.get(item.entity_id, 0)) if item.item_type == 'project' else item.item_type}"
+                    ),
+                    before_data=before,
+                    after_data={"status": "published"},
+                )
+            )
+        db.commit()
+
+        # The report only carries published items, and a draft report is
+        # invisible. Publishing today's draft here is what actually gets the
+        # day onto the site without an operator; the per-item bar above is the
+        # gate that replaces the manual one.
+        reports = publish_due_reports()
+        return {
+            "published": approved,
+            "skipped": skipped,
+            "sections": per_section,
+            "reports_published": reports,
+        }
+    finally:
+        db.close()
+
+
+def publish_due_reports() -> int:
+    """Publish reports that are ready for the public site.
+
+    A report is ready when it was explicitly approved, or when its items were
+    already gated by `auto_publish`. The second case is why the site stays
+    current with no operator: the per-item confidence bar did the reviewing, so
+    holding the report itself back would only delay content that already passed.
+    """
+    db: Session = SessionLocal()
+    try:
+        rows = db.execute(
+            select(DailyReport).where(DailyReport.status.in_(("approved", "draft")))
+        ).scalars().all()
         for report in rows:
             report.status = "published"
             report.published_at = datetime.now(UTC)

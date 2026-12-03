@@ -25,6 +25,7 @@ const nav = [
   { to: '/admin/sources', labelKey: 'admin.navSources', descKey: 'admin.navSourcesDesc' },
   { to: '/admin/tasks', labelKey: 'admin.navTasks', descKey: 'admin.navTasksDesc' },
   { to: '/admin/analytics', labelKey: 'admin.navAnalytics', descKey: 'admin.navAnalyticsDesc' },
+  { to: '/admin/feedback', labelKey: 'admin.navFeedback', descKey: 'admin.navFeedbackDesc' },
   { to: '/admin/reports', labelKey: 'admin.navReports', descKey: 'admin.navReportsDesc' },
 ]
 

@@ -34,6 +34,7 @@ const sectionKeys: Record<string, string> = {
   discussion: 'sec.discussion',
   paper: 'sec.paper',
   project: 'sec.project',
+  ai_news: 'sec.aiNews',
 }
 
 function translate(map: Record<string, string>, value: string): string {

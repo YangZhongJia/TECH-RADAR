@@ -496,6 +496,27 @@ class Submission(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class Feedback(Base):
+    """A visitor's message to the operators: a correction, a complaint, a request.
+
+    Separate from `submissions`, which only accepts a GitHub repo to add. This
+    table holds free text, so it carries a category and the page it came from;
+    without the page an operator cannot tell what "the number is wrong" refers to.
+    """
+
+    __tablename__ = "feedback"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    category: Mapped[str] = mapped_column(String(30), nullable=False, default="other")
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    # Where the reader was when they wrote it; the URL of the page, not a referrer.
+    page_path: Mapped[str | None] = mapped_column(String(300))
+    contact: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="pending")
+    submitter_ip: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class CollectionRun(Base):
     __tablename__ = "collection_runs"
     __table_args__ = (Index("ix_collection_runs_source_started", "source_id", "started_at"),)

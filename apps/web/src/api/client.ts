@@ -1,5 +1,6 @@
 import type {
   AdminAnalyticsData,
+  FeedbackRowData,
   AdminMe,
   AdminOverviewData,
   AgentData,
@@ -203,6 +204,7 @@ export const adminApi = {
   me: () => request<AdminMe>('/admin/me'),
   overview: () => request<AdminOverviewData>('/admin/overview'),
   analytics: (days = 30) => request<AdminAnalyticsData>(`/admin/analytics${qs({ days })}`),
+  feedback: (status = 'pending') => request<FeedbackRowData[]>(`/admin/feedback${qs({ status })}`),
   queue: (params: { status?: string; category?: string; page?: number; page_size?: number } = {}) =>
     request<ReviewQueueItem[]>(`/admin/review/queue${qs(params)}`),
   review: (id: string) => request<ReviewDetailData>(`/admin/review/${id}`),
