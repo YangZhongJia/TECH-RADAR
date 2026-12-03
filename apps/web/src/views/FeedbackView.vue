@@ -186,9 +186,11 @@ async function onSubmit() {
 
           <p v-if="errorText" class="field-error" role="alert">{{ errorText }}</p>
 
-          <button class="btn btn-primary" type="submit" :disabled="submitting">
-            {{ t('feedback.submit') }}
-          </button>
+          <div class="submit-actions">
+            <button class="btn btn-primary submit-btn" type="submit" :disabled="submitting">
+              {{ submitting ? t('feedback.submitting') : t('feedback.submit') }}
+            </button>
+          </div>
         </form>
       </section>
     </div>
@@ -243,6 +245,17 @@ async function onSubmit() {
 .field-error {
   font-size: 12.5px;
   color: var(--error);
+}
+
+.submit-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 .submit-success {
