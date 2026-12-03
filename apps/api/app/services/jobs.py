@@ -340,7 +340,7 @@ def auto_publish() -> dict:
         stars: dict[Any, int] = {}
         if project_ids:
             for pid, value in db.execute(
-                select(Project.id, Project.stars_total).where(Project.id.in_(project_ids))
+                select(Project.id, Project.stars).where(Project.id.in_(project_ids))
             ).all():
                 stars[pid] = int(value or 0)
 

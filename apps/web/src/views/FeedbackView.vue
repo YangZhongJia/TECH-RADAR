@@ -196,6 +196,79 @@ async function onSubmit() {
 </template>
 
 <style scoped>
+/* These mirror SubmitView: both pages are the same kind of form, and the
+   layout must not drift apart because the styles are scoped per component. */
+.submit-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.submit-form {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-label {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.field-req {
+  color: var(--error);
+}
+
+.field-textarea {
+  min-height: 116px;
+  resize: vertical;
+  line-height: 1.6;
+  font-family: inherit;
+}
+
+.field-hint {
+  font-size: 12px;
+  color: var(--muted-dim);
+}
+
+.field-error {
+  font-size: 12.5px;
+  color: var(--error);
+}
+
+.submit-success {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 44px 20px;
+  text-align: center;
+}
+
+.success-mark {
+  color: var(--success);
+  margin-bottom: 4px;
+}
+
+.success-title {
+  font-size: 16px;
+  font-weight: 620;
+}
+
+.success-body {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
 .cat-row {
   display: flex;
   flex-wrap: wrap;

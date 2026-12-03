@@ -426,6 +426,11 @@ def create_intelligence_for_project(db: Session, project: Project, now: datetime
 
 
 def create_intelligence_for_article(db: Session, source: DataSource, article: Article, now: datetime) -> IntelligenceItem | None:
+    # A freshly added article has no primary key until it is flushed, and both
+    # the dedupe lookup and the row we are about to insert key on `article.id`.
+    # Without this the item is written with entity_id=None and silently orphans.
+    if article.id is None:
+        db.flush()
     existing = db.execute(
         select(IntelligenceItem).where(
             IntelligenceItem.entity_type == "article", IntelligenceItem.entity_id == article.id
@@ -465,9 +470,16 @@ def create_intelligence_for_article(db: Session, source: DataSource, article: Ar
         display_title = f"新论文：{title}"
     if source.key == "ai_news":
         # Publisher headline: the title is the story, the feed blurb is context.
+        # This is the only section whose source is English prose, so it is also
+        # the only one that must translate: a Chinese site showing an English
+        # headline is not a translation problem, it is a missing one.
+        from app.services.translate import to_chinese
+
         blurb = (article.summary_zh or "").strip()
-        summary = f"{title.strip()}" + (f"\n\n{blurb[:300]}" if blurb else "")
-        display_title = title[:290]
+        title_zh = to_chinese(db, title) or title
+        blurb_zh = to_chinese(db, blurb) if blurb else ""
+        summary = title_zh.strip() + (f"\n\n{blurb_zh[:300]}" if blurb_zh else "")
+        display_title = title_zh[:290]
         summary_en = blurb[:400] if blurb else title[:290]
         title_en = title[:290]
         item = IntelligenceItem(

@@ -93,3 +93,60 @@ def test_admin_analytics_visitor_rows_are_unique_per_visitor(client):
     for row in rows:
         assert isinstance(row["is_bot"], bool)
         assert row["views"] >= 1
+
+
+def test_auto_publish_runs_against_the_real_schema(client):
+    """The select must name columns that exist.
+
+    Regression: `Project.stars_total` was assumed, the model calls it `stars`,
+    so every auto-publish run raised AttributeError and the queue never drained
+    — the site stayed stale while the task reported nothing to the operator.
+    """
+    from app.services.jobs import auto_publish
+
+    result = auto_publish()
+    assert "published" in result
+    assert isinstance(result["published"], int)
+
+
+def test_new_article_gets_an_intelligence_item(client):
+    """A freshly inserted article must produce a linked intelligence row.
+
+    Regression: `article.id` is None until flushed, so the item was written with
+    entity_id=None — the article existed, the queue looked empty, and nothing
+    ever appeared on the site.
+    """
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.db.models import DataSource
+    from app.db.session import SessionLocal
+    from app.services.ingestion.pipeline import create_intelligence_for_article, upsert_article
+
+    db = SessionLocal()
+    try:
+        source = db.execute(select(DataSource).where(DataSource.key == "hackernews")).scalar_one_or_none()
+        if source is None:
+            pytest.skip("no sources seeded in this environment")
+
+        stamp = datetime.now(UTC).isoformat()
+        item = {
+            "id": f"https://example.com/probe-{stamp}",
+            "title": f"Probe {stamp}",
+            "url": f"https://example.com/probe-{stamp}",
+            "time": int(datetime.now(UTC).timestamp()),
+            "score": 10,
+            "comments": 2,
+            "author": "probe",
+        }
+        article, _ = upsert_article(db, source, item, datetime.now(UTC))
+        created = create_intelligence_for_article(db, source, article, datetime.now(UTC))
+        db.commit()
+
+        assert created is not None
+        assert created.entity_id == article.id
+        assert article.id is not None
+    finally:
+        db.rollback()
+        db.close()
