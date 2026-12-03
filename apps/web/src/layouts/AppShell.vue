@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import BackToTop from '@/components/BackToTop.vue'
 import SearchDialog from '@/components/SearchDialog.vue'
@@ -68,6 +68,18 @@ function toggleTheme() {
 // longer words), so its measured height drives the top bar's sticky offset.
 const navRef = ref<HTMLElement | null>(null)
 
+// One sweep of the nav rule per arrival at the home page, matching the search
+// field's focus line. Bumping a key remounts the element so the CSS animation
+// replays; a class would need a forced reflow to restart.
+const ruleSweep = ref(0)
+watch(
+  () => route.path,
+  (path) => {
+    if (path === '/') ruleSweep.value += 1
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   window.addEventListener('keydown', onKey)
   const nav = navRef.value
@@ -84,6 +96,7 @@ onMounted(() => {
 <template>
   <div class="shell">
     <aside ref="navRef" class="sidebar" :class="{ open: navOpen }" :aria-label="t('shell.mainNav')">
+      <span :key="ruleSweep" class="sidebar-sweep" aria-hidden="true"></span>
       <RouterLink to="/" class="brand" @click="navOpen = false">
         <span class="brand-mark" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -267,6 +280,54 @@ onMounted(() => {
   .topbar,
   .topbar::before {
     transition: none;
+  }
+}
+
+/* The nav rule, lit once on arrival at the home page. Same gradient and
+   centre-out growth as the search field's focus line, so the two read as one
+   gesture rather than two effects. It sits on the strip's existing border, so
+   the rule never changes the strip's height. */
+.sidebar-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--accent) 18%,
+    var(--accent) 82%,
+    transparent
+  );
+  transform: scaleX(0);
+  transform-origin: center;
+  pointer-events: none;
+  animation: nav-rule-sweep 0.9s ease-out both;
+}
+
+@keyframes nav-rule-sweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  62% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-sweep {
+    animation: none;
+    opacity: 0;
   }
 }
 </style>
