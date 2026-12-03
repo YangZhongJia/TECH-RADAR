@@ -364,3 +364,16 @@ def test_auto_publish_keeps_low_confidence_items_in_review():
     # Guards against a future edit that quietly lowers the gate to zero.
     assert AUTO_MIN_CONFIDENCE >= 0.7
     assert AUTO_MIN_STARS >= 1000
+
+
+def test_english_detection_for_translation_backfill():
+    """The backfill must not re-translate rows that already have Chinese."""
+    from app.services.jobs import _looks_english
+
+    assert _looks_english("Securing the enterprise with AI detection") is True
+    assert _looks_english("借助 AI 检测与响应保护企业安全") is False
+    # Mixed copy that already carries Chinese should be left alone.
+    assert _looks_english("OpenAI 发布 GPT-5，性能提升 30%") is False
+    # Short labels and empty strings are not worth a model call.
+    assert _looks_english("AI") is False
+    assert _looks_english("") is False

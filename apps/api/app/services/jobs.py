@@ -305,8 +305,11 @@ def build_daily_report(report_date: date | None = None) -> dict[str, Any]:
 AUTO_MIN_CONFIDENCE = 0.75
 # A project needs real traction to be worth the front page on its own.
 AUTO_MIN_STARS = 2000
-# Per section per run, so one noisy source cannot fill the whole day.
-AUTO_PER_SECTION = 12
+# Per section per run, so one noisy source cannot fill the whole day. Twelve
+# made the daily page look thin on days when a source actually delivered; the
+# report reads better with a fuller list and the confidence bar still does the
+# filtering, so the cap only needs to stop one source from monopolising.
+AUTO_PER_SECTION = 24
 
 
 def auto_publish() -> dict:
@@ -397,6 +400,61 @@ def auto_publish() -> dict:
         }
     finally:
         db.close()
+
+
+def backfill_news_translation(limit: int = 40) -> dict:
+    """Translate published news items whose Chinese fields are still English.
+
+    Items collected before the news branch learned to translate are sitting on
+    the site with an English title under a Chinese heading. Rewriting them is
+    cheaper than re-collecting, and it is the only way those rows ever become
+    readable — re-running the collector would dedupe them as already seen.
+    """
+    from app.services.translate import to_chinese
+
+    db: Session = SessionLocal()
+    try:
+        rows = (
+            db.execute(
+                select(IntelligenceItem)
+                .where(IntelligenceItem.item_type == "ai_news")
+                .order_by(IntelligenceItem.collected_at.desc())
+                .limit(limit)
+            )
+            .scalars()
+            .all()
+        )
+        updated = 0
+        for item in rows:
+            # Only touch rows that are still English; a translated one keeps its
+            # copy rather than paying the model to reword itself.
+            if item.title and _looks_english(item.title):
+                translated = to_chinese(db, item.title)
+                if translated:
+                    item.title = translated[:290]
+                    updated += 1
+            if item.summary and _looks_english(item.summary):
+                translated = to_chinese(db, item.summary[:400])
+                if translated:
+                    item.summary = translated
+                    updated += 1
+        db.commit()
+        return {"checked": len(rows), "fields_updated": updated}
+    finally:
+        db.close()
+
+
+def _looks_english(text: str) -> bool:
+    """True when the string has Latin words and almost no Chinese characters.
+
+    A rough ratio is enough: the question is "did translation ever run here",
+    not "is this English", and a false negative only skips one row.
+    """
+    if not text:
+        return False
+    cjk = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
+    latin = sum(1 for ch in text if ch.isascii() and ch.isalpha())
+    return cjk == 0 and latin > 12
 
 
 def publish_due_reports() -> int:

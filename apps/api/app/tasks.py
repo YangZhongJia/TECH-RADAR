@@ -8,7 +8,13 @@ from celery.schedules import crontab
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.services.jobs import auto_publish, build_daily_report, run_all_collections, run_collection
+from app.services.jobs import (
+    auto_publish,
+    backfill_news_translation,
+    build_daily_report,
+    run_all_collections,
+    run_collection,
+)
 from app.services.ranking import compute_rankings
 
 logger = logging.getLogger("techradar.tasks")
@@ -42,6 +48,13 @@ celery_app.conf.update(
         # Publisher headlines land overnight so the morning page is already
         # fresh; the trade press publishes on US time, which is our night.
         "collect-ai-news": {"task": "techradar.collect", "schedule": crontab(minute=45, hour=3), "args": ("ai_news",)},
+        # Runs after the collection so anything that arrived untranslated is
+        # readable before the morning page is opened.
+        "translate-news": {
+            "task": "techradar.backfill_news_translation",
+            "schedule": crontab(minute=20, hour=4),
+            "kwargs": {"limit": 60},
+        },
         "collect-swebench": {"task": "techradar.collect", "schedule": crontab(minute=45, hour=4), "args": ("swebench",)},
         # Provider price cards change on release, not hourly; once a day is enough
         # and the catalogue is a single 5 MB file.
@@ -114,6 +127,11 @@ def rankings() -> dict:
 def auto_publish_task() -> dict:
     """Promote the strongest pending items so the site keeps moving unattended."""
     return auto_publish()
+
+
+@celery_app.task(name="techradar.backfill_news_translation")
+def backfill_news_translation_task(limit: int = 40) -> dict:
+    return backfill_news_translation(limit)
 
 
 @celery_app.task(name="techradar.daily_report")
