@@ -8,7 +8,7 @@ import { api, ApiError } from '@/api/client'
 import type { OverviewData, RankingData } from '@/types/api'
 import { topicLabel } from '@/utils/topics'
 import { t } from '@/utils/i18n'
-import { metricLabel, metricWindow, rankingName, reportHeading } from '@/utils/labels'
+import { metricLabel, metricWindow, rankingName } from '@/utils/labels'
 import BaseChart from '@/components/BaseChart.vue'
 import CountUpValue from '@/components/CountUpValue.vue'
 import DataState from '@/components/DataState.vue'
@@ -61,7 +61,6 @@ const activeRanking = computed<RankingData | undefined>(
   () => data.value?.rankings.find((r) => r.key === rankingTab.value) ?? data.value?.rankings[0],
 )
 
-const reportDate = computed(() => data.value?.report_date ?? null)
 
 const chartOption = computed<EChartsCoreOption>(() => {
   const labels = trend.value?.labels ?? []
@@ -177,11 +176,6 @@ function addToCompare(slug: string) {
         </div>
         <div class="hero-inner">
           <div class="hero-copy">
-            <span class="hero-date">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" stroke-linecap="round" /></svg>
-              <strong>{{ reportDate ? formatDate(reportDate) : t('home.awaitReport') }}</strong>
-              <span v-if="data.report_title">· {{ reportHeading(reportDate, data.report_title) }}</span>
-            </span>
             <h1 class="hero-wordmark">TECH <span class="accent">RADAR</span></h1>
             <p class="hero-line">{{ t('home.heroLine') }}</p>
             <p class="hero-sub">{{ t('home.heroSub') }}</p>
@@ -253,10 +247,10 @@ function addToCompare(slug: string) {
                 <span class="rank-num" :class="{ top: index === 0, second: index === 1, third: index === 2 }">{{ index + 1 }}</span>
                 <SourceAvatar :src="item.avatar_url" :name="item.name" />
                 <span class="rank-main">
-                  <span class="rank-name" style="display: block">{{ item.name }}</span>
-                  <span class="rank-desc" style="display: block">{{ item.one_liner_zh || item.description_zh }}</span>
+                  <span class="rank-name">{{ item.name }}</span>
+                  <span class="rank-desc">{{ item.one_liner_zh || item.description_zh }}</span>
                 </span>
-                <span style="display: grid; gap: 4px; justify-items: end">
+                <span class="rank-side">
                   <span class="chip accent">{{ topicLabel(item.site_topics) }}</span>
                   <span style="font-size: 11px; color: var(--muted-dim)">{{ item.primary_language || t('card.langUnlabeled') }}</span>
                 </span>

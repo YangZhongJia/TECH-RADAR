@@ -612,25 +612,8 @@ button {
   min-width: 0;
 }
 
-.hero-date {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-  background: var(--chrome-soft);
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.hero-date strong {
-  color: var(--fg);
-  font-weight: 600;
-}
-
 .hero-wordmark {
-  margin-top: 18px;
+  margin-top: 0;
   font-size: clamp(40px, 5.6vw, 74px);
   line-height: 0.98;
   font-weight: 800;
@@ -886,6 +869,10 @@ button {
 
 .rank-row.compact .rank-main {
   min-width: 0;
+  /* Title and description are one unit; the gap is the only space between them
+     so a row keeps the same rhythm no matter how long the copy is. */
+  display: grid;
+  gap: 3px;
 }
 
 /* List rows inside panels: let long Chinese titles ellipsize instead of widening the grid. */
@@ -973,6 +960,7 @@ button {
 .rank-name {
   font-size: 13.5px;
   font-weight: 560;
+  line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -980,10 +968,25 @@ button {
 
 .rank-desc {
   font-size: 12px;
+  line-height: 1.45;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Category chip over the language label, right-aligned and tight. */
+.rank-side {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+  align-content: center;
+}
+
+.rank-side > :last-child:not(.chip) {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted-dim);
 }
 
 .rank-metric {

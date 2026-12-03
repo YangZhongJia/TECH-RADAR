@@ -451,3 +451,46 @@ def test_replace_quoted_subject_keeps_surrounding_sentence():
     assert "Making Scientific Decisions" not in out
     assert "来源分类为 research" in out
     assert out.count("「") == 1 and out.count("」") == 1
+
+
+def test_robots_parser_honours_disallow_and_longest_match():
+    """The compliance page promises robots is respected; this is that promise."""
+    from app.services.ingestion.base import _path_allowed
+
+    robots = """
+User-agent: *
+Disallow: /private/
+
+User-agent: TechRadarBot
+Disallow: /blocked
+Allow: /blocked/ok
+"""
+    # Our own group wins over `*`.
+    assert _path_allowed(robots, "/trending") is True
+    assert _path_allowed(robots, "/blocked") is False
+    # Longest match wins, so the Allow beats the broader Disallow.
+    assert _path_allowed(robots, "/blocked/ok") is True
+
+
+def test_robots_parser_allows_when_no_rules_published():
+    from app.services.ingestion.base import _path_allowed
+
+    assert _path_allowed("", "/anything") is True
+    assert _path_allowed("User-agent: *\nDisallow:", "/anything") is True
+
+
+def test_robots_parser_falls_back_to_star_group():
+    from app.services.ingestion.base import _path_allowed
+
+    robots = "User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nDisallow: /admin\n"
+    assert _path_allowed(robots, "/admin") is False
+    assert _path_allowed(robots, "/trending") is True
+
+
+def test_robots_parser_handles_wildcards_and_anchor():
+    from app.services.ingestion.base import _path_allowed
+
+    robots = "User-agent: *\nDisallow: /*.pdf$\nDisallow: /tmp*\n"
+    assert _path_allowed(robots, "/doc.pdf") is False
+    assert _path_allowed(robots, "/doc.pdf?x=1") is True
+    assert _path_allowed(robots, "/tmpfile") is False

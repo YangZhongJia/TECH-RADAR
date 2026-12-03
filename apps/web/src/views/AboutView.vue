@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { t } from '@/utils/i18n'
+
+// Published in the crawler User-Agent and here; keep the two in sync.
+const CONTACT_EMAIL = '1149332586@qq.com'
 </script>
 
 <template>
@@ -177,6 +180,10 @@ import { t } from '@/utils/i18n'
               </p>
               <p>
                 {{ t('about.complianceP2') }}
+              </p>
+              <p class="contact-line">
+                {{ t('about.complianceEmailLabel') }}：
+                <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
               </p>
             </div>
           </div>

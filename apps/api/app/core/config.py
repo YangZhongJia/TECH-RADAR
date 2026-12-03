@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     admin_username: str = "admin"
     admin_password: str = ""
     admin_password_hash: str = ""
+    # Shown in the crawler User-Agent so a source operator can ask us to stop.
+    # Must be a real, monitored address; a placeholder breaks the robots contract.
+    crawler_contact_email: str = "1149332586@qq.com"
 
     database_url: str = "postgresql+psycopg://techradar:techradar@localhost:55432/techradar"
     redis_url: str = "redis://localhost:56379/0"

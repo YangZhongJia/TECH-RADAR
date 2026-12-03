@@ -79,19 +79,26 @@ class GitHubAdapter(SourceAdapter):
             # to a poisoned address and time out on, while api.github.com stays
             # fast. Trending is a bonus: losing it must not take the search
             # catalogue down with it, so each window degrades to a note.
-            for window in ("daily", "weekly"):
-                try:
-                    response = await self._get(
-                        client,
-                        TRENDING_URL,
-                        params={"since": window},
-                        accept="text/html",
-                        max_retries=0,
-                    )
-                except (httpx.TimeoutException, httpx.TransportError) as exc:
-                    notes.append(f"GitHub 趋势页（{window}）不可达：{type(exc).__name__}")
-                    continue
-                trending.extend(self._parse_trending(response.text, window))
+            #
+            # This is the one HTML fetch in the project, so it is the one place
+            # robots.txt has to be consulted. The compliance page promises it.
+            robots_ok = await self._robots_allows(client, TRENDING_URL)
+            if not robots_ok:
+                notes.append("GitHub 趋势页：robots.txt 不允许抓取，已跳过")
+            else:
+                for window in ("daily", "weekly"):
+                    try:
+                        response = await self._get(
+                            client,
+                            TRENDING_URL,
+                            params={"since": window},
+                            accept="text/html",
+                            max_retries=0,
+                        )
+                    except (httpx.TimeoutException, httpx.TransportError) as exc:
+                        notes.append(f"GitHub 趋势页（{window}）不可达：{type(exc).__name__}")
+                        continue
+                    trending.extend(self._parse_trending(response.text, window))
 
             seen = {row["full_name"] for row in trending}
             search_items: list[dict[str, Any]] = []
