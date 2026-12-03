@@ -167,7 +167,7 @@ function addToCompare(slug: string) {
     <DataState v-if="loading" state="loading" />
     <DataState v-else-if="error" state="error" :message="error" />
     <template v-else-if="data">
-      <section ref="heroRef" class="hero tilt glass">
+      <section ref="heroRef" class="hero tilt">
         <div class="hero-glow" aria-hidden="true"></div>
         <div class="hero-media" aria-hidden="true">
           <picture>
