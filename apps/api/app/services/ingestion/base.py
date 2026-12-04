@@ -17,7 +17,7 @@ logger = logging.getLogger("techradar.collectors")
 # RFC 9309 / robots convention: a crawler must identify itself and offer a
 # contact an operator can actually reach to ask it to stop. The address is a
 # setting, not a literal, so it never ships as a placeholder again.
-USER_AGENT = f"TechRadarBot/0.2.4 (+https://www.chidan365.cn/about; contact: {settings.crawler_contact_email})"
+USER_AGENT = f"TechRadarBot/0.2.5 (+https://www.chidan365.cn/about; contact: {settings.crawler_contact_email})"
 
 
 @dataclass

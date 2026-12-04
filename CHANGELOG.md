@@ -3,6 +3,11 @@
 All notable changes to TECH RADAR. Versions follow semantic versioning; dates
 are the release date in Asia/Shanghai.
 
+## [0.2.5] - 2026-12-04
+
+### Fixed
+- The avatar cache is writable by the container user, so it actually persists.
+
 ## [0.2.4] - 2026-12-04
 
 ### Fixed
