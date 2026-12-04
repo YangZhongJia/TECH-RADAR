@@ -3,6 +3,12 @@
 All notable changes to TECH RADAR. Versions follow semantic versioning; dates
 are the release date in Asia/Shanghai.
 
+## [0.2.4] - 2026-12-04
+
+### Fixed
+- Avatar URLs map directly to `avatars.githubusercontent.com`, removing both
+the redirect hop and the API lookup that was hitting the hourly rate limit.
+
 ## [0.2.2] - 2026-12-04
 
 ### Fixed
