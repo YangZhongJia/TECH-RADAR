@@ -28,7 +28,13 @@ RUN if [ -n "$PIP_INDEX_URL" ]; then pip config set global.index-url "$PIP_INDEX
 COPY alembic.ini ./
 COPY alembic ./alembic
 
-RUN useradd --create-home --uid 10001 techradar && chown -R techradar /srv
+# The avatar cache lives on a named volume. Docker seeds a new volume from the
+# image, ownership included, so the directory has to exist and belong to the
+# runtime user here — otherwise the process runs as uid 10001 against a
+# root-owned mount, every write fails, and the cache silently stays empty.
+RUN useradd --create-home --uid 10001 techradar \
+    && mkdir -p /var/cache/techradar-avatars \
+    && chown -R techradar /srv /var/cache/techradar-avatars
 USER techradar
 
 EXPOSE 8000

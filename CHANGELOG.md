@@ -23,6 +23,10 @@ the redirect hop and the API lookup that was hitting the hourly rate limit.
 - A new `warm_avatars` task fetches avatars for published projects and models
   twice a day, so a reader never waits on the CDN. It runs six fetches at a
   time; serially it exceeded its own timeout past a couple of hundred entries.
+- The avatar cache directory is created in the image and owned by the runtime
+  user. It was root-owned on a 755 mount while the process runs as uid 10001,
+  so every write failed and the cache silently stayed empty — the proxy kept
+  re-fetching, which worked only while the CDN was up.
 - The avatar cache moved from `/tmp` to a named volume shared by the api and
   worker containers. `/tmp` is per container and is wiped on every deploy, so
   the cache was rebuilt from whatever the browser happened to request — which
