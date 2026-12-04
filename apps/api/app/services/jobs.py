@@ -189,7 +189,13 @@ def build_daily_report(report_date: date | None = None) -> dict[str, Any]:
         start = start_local.astimezone(UTC)
         end = start + timedelta(days=1)
         now = datetime.now(UTC)
-        partial = end > now
+        # The 23:55 run is meant to close the day, but five minutes short of
+        # midnight it still counts as "not finished" and every report went out
+        # labelled 当日尚未结束. Treat the last stretch as complete once
+        # nothing else is scheduled to land: the remaining collections are the
+        # 30-minute Hacker News poll and the 3-hourly GitHub sweep, so an hour
+        # is a safe margin that still flags a genuine mid-day build.
+        partial = end - now > timedelta(hours=1)
         if partial:
             end = now
         rows = (

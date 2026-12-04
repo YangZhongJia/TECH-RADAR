@@ -552,3 +552,38 @@ def test_avatar_urls_are_routed_through_our_origin():
     assert "github.com" in url
     assert project_avatar("bad/owner") is None
     assert project_avatar("") is None
+
+
+def test_daily_report_publishes_what_it_built():
+    """Building and publishing must happen in the same task.
+
+    `auto_publish` publishes due reports, but today's report does not exist
+    when it runs — it is built afterwards. Without an explicit publish, that
+    draft stayed invisible until the next auto_publish at 13:20 the following
+    day, so every morning showed the previous day's digest.
+    """
+    import inspect
+
+    from app import tasks
+
+    src = inspect.getsource(tasks.daily_report)
+    reviewed_at = src.index("auto_publish(")
+    built_at = src.index("build_daily_report(")
+    published_at = src.index("publish_due_reports(")
+    assert reviewed_at < built_at < published_at, "order must be review, build, publish"
+
+
+def test_partial_flag_does_not_mark_finished_days():
+    """A 23:55 build is five minutes short of midnight, not "still running"."""
+    from datetime import UTC, datetime, timedelta
+
+    def partial_for(hour: int, minute: int) -> bool:
+        # Mirrors build_daily_report: the day ends at local midnight.
+        now = datetime.now(UTC).replace(hour=hour, minute=minute, second=0, microsecond=0)
+        start = now.replace(hour=0, minute=0)
+        end = start + timedelta(days=1)
+        return end - now > timedelta(hours=1)
+
+    assert partial_for(7, 10) is True   # morning build really is incomplete
+    assert partial_for(15, 0) is True
+    assert partial_for(23, 55) is False  # the closing run

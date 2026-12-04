@@ -12,6 +12,7 @@ from app.services.jobs import (
     auto_publish,
     backfill_news_translation,
     build_daily_report,
+    publish_due_reports,
     run_all_collections,
     run_collection,
 )
@@ -74,6 +75,11 @@ celery_app.conf.update(
             "task": "techradar.auto_publish",
             "schedule": crontab(minute=35, hour=23),
         },
+        # 07:10: the overnight collections (arxiv 02:30, news 03:45, prices
+        # 05:20) are done, and the site should be current before a reader opens
+        # it. Rebuilding the same day's report later is safe: it upserts by
+        # report_date, so 23:55 replaces the partial version with the full day.
+        "daily-report-morning": {"task": "techradar.daily_report", "schedule": crontab(minute=10, hour=7)},
         "daily-report": {"task": "techradar.daily_report", "schedule": crontab(minute=55, hour=23)},
         # LLM work runs inside the provider's off-peak window (Beijing
         # 00:30-08:30) where the same tokens cost less. Deep analysis is the
@@ -136,10 +142,25 @@ def backfill_news_translation_task(limit: int = 40) -> dict:
 
 @celery_app.task(name="techradar.daily_report")
 def daily_report() -> dict:
+    """Review, build, then publish — in that order.
+
+    Publishing used to be skipped here: `auto_publish` publishes due reports,
+    but the report for today does not exist yet when it runs, and it was built
+    afterwards. The draft then sat invisible until the next `auto_publish` at
+    13:20 the following day, so the morning page showed the previous day's
+    digest. Building and then publishing in the same task closes that gap.
+
+    This task runs twice: just after 07:00, which is what puts the overnight
+    collection on the site before anyone opens it, and at 23:55 to fold in the
+    rest of the day.
+    """
     # Review first: the report only counts published items, so building it
     # before the queue is drained would produce an empty day every time.
-    auto_publish()
-    return build_daily_report()
+    reviewed = auto_publish()
+    built = build_daily_report()
+    # The draft just created is not covered by the call inside auto_publish.
+    reports = publish_due_reports()
+    return {**built, "reviewed": reviewed, "reports_published": reports}
 
 
 @celery_app.task(name="techradar.deep_analysis")
