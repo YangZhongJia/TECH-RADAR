@@ -465,6 +465,36 @@ def create_submission(payload: SubmissionIn, request: Request, db: Session = Dep
     return envelope(request, SubmissionOut(status=row.status, repo_full_name=full_name))
 
 
+@router.get("/avatar")
+def avatar(src: str, request: Request):
+    """Serve a source's avatar from our own domain.
+
+    Visitors in mainland China cannot reach github.com or the Hugging Face CDN,
+    so every avatar rendered as two grey letters. The bytes are still the
+    source's own; we just fetch them once, cache them, and hand them over from
+    an origin the visitor can actually reach.
+
+    `src` is validated against an allow-list inside the service, so this cannot
+    be used as an open proxy. A miss returns 404 and the UI falls back to
+    initials, which is exactly the old behaviour.
+    """
+    from app.services import avatar_proxy
+
+    fetched = avatar_proxy.fetch_cached(src)
+    if fetched is None:
+        return Response(status_code=404)
+    data, content_type = fetched
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={
+            # Immutable for a week: an org avatar changes rarely, and a stale
+            # image is a smaller problem than re-fetching on every page view.
+            "Cache-Control": "public, max-age=604800, immutable",
+        },
+    )
+
+
 @router.get("/likes")
 def get_likes(request: Request, db: Session = Depends(get_db)):
     """Current total, and whether this browser already voted."""

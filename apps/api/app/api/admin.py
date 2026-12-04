@@ -52,7 +52,7 @@ from app.schemas.public import (
     TaskOut,
     VisitorRow,
 )
-from app.services.jobs import build_daily_report, run_collection
+from app.services.jobs import auto_publish, build_daily_report, run_collection
 
 router = APIRouter()
 
@@ -529,6 +529,12 @@ def build_report(
     user: AdminUser = Depends(require_admin),
     report_date: date | None = None,
 ):
+    # Review before building. The report only counts published items, and
+    # auto_publish does not run until 13:20, so an operator who clicks "build"
+    # in the morning used to get an empty report for a day that already had 86
+    # items waiting. The scheduled task has always done this in this order; the
+    # button now matches it.
+    reviewed = auto_publish()
     result = build_daily_report(report_date)
     db.add(
         ReviewAction(
@@ -536,11 +542,11 @@ def build_report(
             target_type="report",
             target_id=UUID(int=0),
             action="build",
-            after_data=result,
+            after_data={**result, "reviewed": reviewed},
         )
     )
     db.commit()
-    return envelope(request, result)
+    return envelope(request, {**result, "reviewed": reviewed})
 
 
 @router.get("/reports")

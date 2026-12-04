@@ -494,3 +494,61 @@ def test_robots_parser_handles_wildcards_and_anchor():
     assert _path_allowed(robots, "/doc.pdf") is False
     assert _path_allowed(robots, "/doc.pdf?x=1") is True
     assert _path_allowed(robots, "/tmpfile") is False
+
+
+def test_report_counts_only_published_items():
+    """A report built before review would be empty for a day with content.
+
+    build_daily_report filters on status == "published". auto_publish is what
+    moves items out of in_review, and it does not run until 13:20 — so the
+    manual build path has to review first, or an operator clicking "build" in
+    the morning gets a zero-item report for a day that already has 86 waiting.
+    """
+    import inspect
+
+    from app.api import admin
+    from app.services import jobs
+
+    source = inspect.getsource(admin.build_report)
+    reviewed_at = source.index("auto_publish()")
+    built_at = source.index("build_daily_report(")
+    assert reviewed_at < built_at, "build must review before it counts"
+
+    # The filter itself: only published rows reach the report.
+    build_src = inspect.getsource(jobs.build_daily_report)
+    assert 'status == "published"' in build_src
+
+
+def test_avatar_proxy_refuses_hosts_outside_the_allow_list():
+    """Without this the endpoint is an open fetch proxy.
+
+    Anyone could hand it an internal URL and make the server request it, which
+    is how SSRF turns into a way to reach the cluster network.
+    """
+    from app.services.avatar_proxy import _host_allowed
+
+    assert _host_allowed("https://github.com/nginx.png") is True
+    assert _host_allowed("https://cdn-avatars.huggingface.co/v1/x") is True
+    # Internal names, plain http, and arbitrary hosts are all refused.
+    assert _host_allowed("http://github.com/nginx.png") is False
+    assert _host_allowed("https://evil.example/x.png") is False
+    assert _host_allowed("https://127.0.0.1/x.png") is False
+    assert _host_allowed("https://api:8000/x.png") is False
+
+
+def test_avatar_urls_are_routed_through_our_origin():
+    """The browser must never be told to fetch github.com directly.
+
+    Those hosts time out in mainland China, which is why every avatar rendered
+    as initials even though the server could reach them fine.
+    """
+    from app.services.avatars import project_avatar
+
+    url = project_avatar("nginx")
+    assert url is not None
+    assert url.startswith("/api/v1/avatar?src=")
+    assert "github.com" not in url.split("src=")[0]
+    # The upstream is still recorded, encoded, so the proxy knows what to fetch.
+    assert "github.com" in url
+    assert project_avatar("bad/owner") is None
+    assert project_avatar("") is None
