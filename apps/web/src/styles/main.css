@@ -680,6 +680,16 @@ button {
   color: var(--cyan);
 }
 
+/* Destructive confirmation: same shape as primary, different weight. */
+.btn-danger {
+  background: color-mix(in srgb, var(--error) 88%, transparent);
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: var(--error);
+}
+
 .btn-sm {
   padding: 6px 12px;
   font-size: 12px;

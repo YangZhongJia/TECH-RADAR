@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { adminApi, ApiError } from '@/api/client'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import DataState from '@/components/DataState.vue'
 import { formatDate, formatNumber } from '@/utils/format'
 import { t } from '@/utils/i18n'
@@ -23,6 +24,11 @@ const buildBusy = ref(false)
 const publishBusy = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 const actionNotice = ref<string | null>(null)
+
+// Which action is waiting for confirmation. `window.confirm` is not used: popup
+// blockers and extensions suppress it, the call returns false, and the action
+// silently never happens -- which is exactly how "build report" looked broken.
+const pending = ref<{ kind: 'build' } | { kind: 'publish'; row: ReportRow } | null>(null)
 
 const statusLabels: Record<string, string> = {
   draft: 'reports.statusDraft',
@@ -54,7 +60,7 @@ async function load() {
 
 async function buildReport() {
   if (buildBusy.value || publishBusy.value) return
-  if (!window.confirm(t('reports.confirmBuild'))) return
+  pending.value = null
   buildBusy.value = true
   actionError.value = null
   actionNotice.value = null
@@ -72,7 +78,7 @@ async function buildReport() {
 
 async function publish(report: ReportRow) {
   if (publishBusy.value || buildBusy.value) return
-  if (!window.confirm(`${t('reports.confirmPublishPre')}${report.title}${t('reports.confirmPublishPost')}`)) return
+  pending.value = null
   publishBusy.value = report.id
   actionError.value = null
   actionNotice.value = null
@@ -163,6 +169,20 @@ onMounted(() => {
         </p>
       </div>
     </section>
+
+    <ConfirmDialog
+      :open="pending !== null"
+      :title="pending?.kind === 'publish' ? t('reports.confirmPublishTitle') : t('reports.confirmBuildTitle')"
+      :body="
+        pending?.kind === 'publish'
+          ? `${t('reports.confirmPublishPre')}${pending.row.title}${t('reports.confirmPublishPost')}`
+          : t('reports.confirmBuild')
+      "
+      :confirm-label="pending?.kind === 'publish' ? t('reports.publish') : t('reports.build')"
+      :busy="buildBusy || publishBusy !== null"
+      @cancel="pending = null"
+      @confirm="pending?.kind === 'publish' ? publish(pending.row) : buildReport()"
+    />
   </div>
 </template>
 
