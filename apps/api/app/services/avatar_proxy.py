@@ -16,9 +16,12 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from pathlib import Path
 
 import httpx
+
+from app.core.config import settings
 
 logger = logging.getLogger("techradar.avatars")
 
@@ -70,32 +73,79 @@ def _guess_type(data: bytes) -> str:
     return "application/octet-stream"
 
 
+def _resolve(url: str) -> str:
+    """Turn a github.com/{owner}.png URL into its CDN address.
+
+    github.com is unreachable from mainland hosts while api.github.com and
+    avatars.githubusercontent.com both answer, so the redirect that used to
+    happen inside the image request has to be done explicitly. The API returns
+    the CDN URL for the same avatar; anything that is not this exact shape is
+    returned untouched.
+    """
+    match = re.fullmatch(r"https://github\.com/([A-Za-z0-9_.-]+)\.png(?:\?.*)?", url)
+    if not match:
+        return url
+
+    owner = match.group(1)
+    headers = {"User-Agent": "TechRadarBot/0.2.1", "Accept": "application/vnd.github+json"}
+    if settings.github_token:
+        headers["Authorization"] = f"Bearer {settings.github_token}"
+    try:
+        with httpx.Client(timeout=httpx.Timeout(12.0), follow_redirects=True) as client:
+            response = client.get(f"https://api.github.com/users/{owner}", headers=headers)
+        if response.status_code != 200:
+            return url
+        resolved = response.json().get("avatar_url")
+        if not isinstance(resolved, str) or not resolved.startswith("https://"):
+            return url
+        return resolved
+    except (httpx.HTTPError, ValueError, OSError) as exc:
+        logger.info("avatar resolve failed for %s: %s", owner, type(exc).__name__)
+        return url
+
+
 def fetch_cached(url: str) -> tuple[bytes, str] | None:
     """Return (bytes, content_type) for `url`, using the disk cache first."""
     path = _cache_path(url)
     if path.exists():
         try:
-            return path.read_bytes(), _guess_type(path.read_bytes())
+            data = path.read_bytes()
+            return data, _guess_type(data)
         except OSError:
             pass
 
     if not _host_allowed(url):
         return None
-    try:
-        with httpx.Client(timeout=TIMEOUT, follow_redirects=True) as client:
-            response = client.get(url, headers={"User-Agent": "TechRadarBot/0.2"})
-        if response.status_code != 200:
-            return None
-        data = response.content
-        if not data or len(data) > MAX_BYTES:
-            return None
-        content_type = response.headers.get("content-type", "").split(";")[0].strip()
-        if not content_type.startswith("image/"):
-            content_type = _guess_type(data)
-    except (httpx.HTTPError, OSError) as exc:
-        logger.info("avatar fetch failed for %s: %s", url, type(exc).__name__)
+
+    # github.com is blocked on some networks; ask the API for the CDN address.
+    target = _resolve(url)
+    if not _host_allowed(target):
         return None
 
+    data: bytes | None = None
+    content_type = ""
+    headers = {"User-Agent": "TechRadarBot/0.2.1"}
+    # Two attempts: a slow CDN should not turn a permanent-looking 404 into the
+    # initials fallback, because the browser will not ask again this session.
+    for attempt in range(2):
+        try:
+            with httpx.Client(timeout=TIMEOUT, follow_redirects=True) as client:
+                response = client.get(target, headers=headers)
+            if response.status_code != 200:
+                continue
+            data = response.content
+            if not data or len(data) > MAX_BYTES:
+                data = None
+                continue
+            content_type = response.headers.get("content-type", "").split(";")[0].strip()
+            break
+        except (httpx.HTTPError, OSError) as exc:
+            logger.info("avatar fetch failed for %s (try %s): %s", target, attempt + 1, type(exc).__name__)
+    if data is None:
+        return None
+
+    if not content_type.startswith("image/"):
+        content_type = _guess_type(data)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)

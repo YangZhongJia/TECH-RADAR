@@ -15,6 +15,7 @@ from app.services.jobs import (
     publish_due_reports,
     run_all_collections,
     run_collection,
+    warm_avatar_cache,
 )
 from app.services.ranking import compute_rankings
 
@@ -63,6 +64,10 @@ celery_app.conf.update(
         # Subscription plans change on release cycles, not daily.
         "collect-coding-plans": {"task": "techradar.collect", "schedule": crontab(minute=35, hour=5), "args": ("coding_plans",)},
         "rankings": {"task": "techradar.rankings", "schedule": crontab(minute=0, hour="*/6")},
+        # Avatars come from GitHub's CDN, which a mainland host cannot always
+        # reach. Warming the cache twice a day means a reader never waits on it,
+        # and a failed fetch is retried next run rather than shown as initials.
+        "warm-avatars": {"task": "techradar.warm_avatars", "schedule": crontab(minute=40, hour="*/12")},
         # Hourly. Sources land around the clock — Hacker News every 30 minutes,
         # GitHub every 3 hours — but review used to run twice a day, so anything
         # collected after 13:20 sat invisible until 23:35 and the site moved in
@@ -136,6 +141,11 @@ def auto_publish_task() -> dict:
 @celery_app.task(name="techradar.backfill_news_translation")
 def backfill_news_translation_task(limit: int = 40) -> dict:
     return backfill_news_translation(limit)
+
+
+@celery_app.task(name="techradar.warm_avatars")
+def warm_avatars(limit: int = 200) -> dict:
+    return warm_avatar_cache(limit)
 
 
 @celery_app.task(name="techradar.daily_report")

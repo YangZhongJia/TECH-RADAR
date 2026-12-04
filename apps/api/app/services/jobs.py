@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.models import (
+    AIModel,
     DailyReport,
     DailyReportItem,
     IntelligenceItem,
@@ -513,6 +514,57 @@ def _quoted_subject_is_english(text: str) -> bool:
     if start == -1 or end == -1:
         return False
     return _looks_english(text[start + 1:end])
+
+
+def warm_avatar_cache(limit: int = 200) -> dict:
+    """Fetch avatars for published projects and models into the proxy cache.
+
+    A visitor's browser asks for the avatar and gets initials if the fetch
+    fails; the browser then keeps that answer for the session. Fetching ahead
+    of the first visit means a slow or briefly unreachable CDN is an internal
+    problem rather than something a reader sees. Failures are not cached, so a
+    later run retries them.
+    """
+    from app.services import avatar_proxy
+    from app.services.avatars import model_avatar, project_avatar
+
+    db: Session = SessionLocal()
+    try:
+        projects = (
+            db.execute(select(Project).where(Project.stars.isnot(None)).order_by(Project.stars.desc()).limit(limit))
+            .scalars()
+            .all()
+        )
+        wanted: list[str] = []
+        for project in projects:
+            url = project_avatar(project.owner)
+            if url:
+                wanted.append(url)
+        for model in db.execute(select(AIModel).limit(limit)).scalars().all():
+            url = model_avatar(model)
+            if url:
+                wanted.append(url)
+
+        fetched = failed = 0
+        seen: set[str] = set()
+        for proxied in wanted:
+            # The proxy takes the upstream URL; strip our own wrapper.
+            from urllib.parse import parse_qs, urlsplit
+
+            parts = urlsplit(proxied)
+            if not parts.path.endswith("/avatar"):
+                continue
+            upstream = (parse_qs(parts.query).get("src") or [""])[0]
+            if not upstream or upstream in seen:
+                continue
+            seen.add(upstream)
+            if avatar_proxy.fetch_cached(upstream) is None:
+                failed += 1
+            else:
+                fetched += 1
+        return {"checked": len(seen), "fetched": fetched, "failed": failed}
+    finally:
+        db.close()
 
 
 def publish_due_reports(report_date: date | None = None) -> int:

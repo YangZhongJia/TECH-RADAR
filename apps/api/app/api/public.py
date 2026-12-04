@@ -482,7 +482,10 @@ def avatar(src: str, request: Request):
 
     fetched = avatar_proxy.fetch_cached(src)
     if fetched is None:
-        return Response(status_code=404)
+        # Do not let the browser remember a miss: the upstream may simply have
+        # been unreachable for a moment, and a cached 404 would keep the card on
+        # initials until the cache expires.
+        return Response(status_code=404, headers={"Cache-Control": "no-store"})
     data, content_type = fetched
     return Response(
         content=data,

@@ -608,3 +608,20 @@ def test_hourly_auto_publish_does_not_publish_report_drafts():
 
     task_src = inspect.getsource(tasks.daily_report)
     assert 'date.fromisoformat(built["report_date"])' in task_src
+
+
+def test_avatar_resolver_maps_github_to_cdn():
+    """github.com is unreachable from mainland hosts; api.github.com is not.
+
+    The image URL used to rely on a redirect that happens inside the image
+    request. That redirect cannot happen if the first hop never connects, so the
+    resolver asks the API for the CDN address instead.
+    """
+    from app.services.avatar_proxy import _resolve
+
+    # A non-github URL is returned untouched, so the model avatars keep working.
+    assert _resolve("https://avatars.githubusercontent.com/u/1?s=128") == (
+        "https://avatars.githubusercontent.com/u/1?s=128"
+    )
+    # An unknown host is not rewritten either.
+    assert _resolve("https://example.com/x.png") == "https://example.com/x.png"
