@@ -10,7 +10,7 @@ the source's own; only the route changed.
 
 from __future__ import annotations
 
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 GITHUB_AVATAR = "https://avatars.githubusercontent.com/{owner}?size=128"
 HF_AVATAR = "https://huggingface.co/api/organizations/{org}/avatar"
@@ -31,15 +31,25 @@ def project_avatar(owner: str | None) -> str | None:
     return _proxied(GITHUB_AVATAR.format(owner=owner))
 
 
+# Hugging Face answers nowhere from this host: huggingface.co resolves to a
+# poisoned address and cdn-avatars.huggingface.co times out. Pointing the
+# browser at a URL we know fails only costs a round trip before the same
+# fallback, so the field is left empty and the UI draws its monogram directly.
+_UNREACHABLE_AVATAR_HOSTS = ("huggingface.co", "hf.co", "hf-mirror.com")
+
+
 def model_avatar(model) -> str | None:
     """Hugging Face org avatar, routed through our proxy.
 
-    The stored value is the CDN URL resolved at collection time; older rows may
-    already hold a relative path, which is passed through untouched.
+    Returns None while the host is unreachable from the deployment: an empty
+    field means "no image" to the UI, which skips the request entirely.
     """
     raw = getattr(model, "avatar_url", None)
     if not raw:
         return None
     if raw.startswith(("http://", "https://")):
+        host = (urlsplit(raw).hostname or "").lower()
+        if any(host == h or host.endswith("." + h) for h in _UNREACHABLE_AVATAR_HOSTS):
+            return None
         return _proxied(raw)
     return raw

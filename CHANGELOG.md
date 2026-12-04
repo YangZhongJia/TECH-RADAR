@@ -3,6 +3,16 @@
 All notable changes to TECH RADAR. Versions follow semantic versioning; dates
 are the release date in Asia/Shanghai.
 
+## [0.2.6] - 2026-12-04
+
+### Changed
+- Hugging Face avatars are no longer attempted. `huggingface.co` resolves to a
+  poisoned address from this deployment and its CDN times out, so the URL only
+  bought a request and a 404 before the same fallback.
+- The initials fallback is now a monogram tinted per name, at low saturation and
+  mixed with the theme surface. A model page full of fallbacks reads as
+  deliberate styling instead of broken images.
+
 ## [0.2.5] - 2026-12-04
 
 ### Fixed

@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="TECH RADAR API",
-    version="0.2.5",
+    version="0.2.6",
     docs_url="/api/docs" if settings.app_env != "production" else None,
     openapi_url="/api/openapi.json" if settings.app_env != "production" else None,
     lifespan=lifespan,
@@ -87,9 +87,9 @@ app.include_router(admin_api.router, prefix=f"{settings.api_prefix}/admin", tags
 
 @app.get("/health", tags=["system"])
 def health() -> dict:
-    return {"status": "ok", "service": settings.app_name, "version": "0.2.5"}
+    return {"status": "ok", "service": settings.app_name, "version": "0.2.6"}
 
 
 @app.get(f"{settings.api_prefix}/health", tags=["system"])
 def health_v1() -> dict:
-    return {"status": "ok", "service": settings.app_name, "version": "0.2.5"}
+    return {"status": "ok", "service": settings.app_name, "version": "0.2.6"}

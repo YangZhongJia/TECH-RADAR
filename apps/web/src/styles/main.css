@@ -941,9 +941,13 @@ button {
   place-items: center;
   font-weight: 650;
   font-size: 13px;
-  color: var(--fg);
-  background: var(--surface-3);
-  border: 1px solid var(--border-strong);
+  letter-spacing: 0.02em;
+  /* Tinted by --avatar-hue, which the component derives from the name. Kept
+     low-saturation and mixed with the theme surface so a page of fallbacks
+     still looks like the site and not like a colour chart. */
+  color: color-mix(in srgb, hsl(var(--avatar-hue, 218) 42% 52%) 58%, var(--fg));
+  background: color-mix(in srgb, hsl(var(--avatar-hue, 218) 46% 46%) 13%, var(--surface-3));
+  border: 1px solid color-mix(in srgb, hsl(var(--avatar-hue, 218) 46% 50%) 26%, var(--border-strong));
   overflow: hidden;
   flex: none;
 }

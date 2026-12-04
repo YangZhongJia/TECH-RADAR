@@ -33,12 +33,13 @@ CACHE_DIR = Path("/var/cache/techradar-avatars")
 
 # Only these hosts may be proxied. Without an allow-list the endpoint would be
 # an open fetch proxy: anyone could make our server request an arbitrary URL.
+# Only hosts that actually answer from here. Hugging Face is deliberately
+# absent: huggingface.co resolves to a poisoned address and its CDN times out,
+# so allowing it would only buy a failed fetch and a 404 the browser caches away.
 ALLOWED_HOSTS = frozenset(
     {
         "github.com",
         "avatars.githubusercontent.com",
-        "cdn-avatars.huggingface.co",
-        "huggingface.co",
     }
 )
 

@@ -19,7 +19,22 @@ watch(
 )
 
 const showImage = computed(() => !!props.src && !failed.value)
-const style = computed(() => ({ width: `${props.size}px`, height: `${props.size}px` }))
+
+// A monogram tinted per name, not one flat grey for every card. The hue is
+// derived from the name so it is stable across renders and builds, and it is
+// mixed with the theme surface at low strength so it reads as part of the
+// palette rather than a random colour.
+const hue = computed(() => {
+  let h = 0
+  for (const ch of props.name) h = (h * 31 + ch.codePointAt(0)!) % 360
+  return h
+})
+
+const style = computed(() => ({
+  width: `${props.size}px`,
+  height: `${props.size}px`,
+  '--avatar-hue': String(hue.value),
+}))
 </script>
 
 <template>

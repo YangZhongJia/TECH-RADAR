@@ -528,7 +528,9 @@ def test_avatar_proxy_refuses_hosts_outside_the_allow_list():
     from app.services.avatar_proxy import _host_allowed
 
     assert _host_allowed("https://github.com/nginx.png") is True
-    assert _host_allowed("https://cdn-avatars.huggingface.co/v1/x") is True
+    assert _host_allowed("https://avatars.githubusercontent.com/u/1") is True
+    # Hugging Face is unreachable from this host, so it is not on the list.
+    assert _host_allowed("https://cdn-avatars.huggingface.co/v1/x") is False
     # Internal names, plain http, and arbitrary hosts are all refused.
     assert _host_allowed("http://github.com/nginx.png") is False
     assert _host_allowed("https://evil.example/x.png") is False
@@ -629,3 +631,32 @@ def test_avatar_resolver_maps_github_to_cdn():
     )
     # An unknown host is not rewritten either.
     assert _resolve("https://example.com/x.png") == "https://example.com/x.png"
+
+
+def test_model_avatars_skip_the_unreachable_huggingface_hosts():
+    """A URL we know cannot resolve is worse than no URL.
+
+    huggingface.co resolves to a poisoned address here and its CDN times out, so
+    emitting the URL would cost a request and a 404 before the same fallback.
+    The field stays None and the UI draws its monogram directly.
+    """
+    from app.services.avatars import model_avatar
+
+    class WithHf:
+        avatar_url = "https://cdn-avatars.huggingface.co/v1/production/x.png"
+
+    class WithGithub:
+        avatar_url = "https://avatars.githubusercontent.com/u/1?s=128"
+
+    class Empty:
+        avatar_url = None
+
+    assert model_avatar(WithHf()) is None
+    assert model_avatar(Empty()) is None
+    assert model_avatar(WithGithub()) is not None
+    # The allow-list agrees: the proxy will not attempt an unreachable host.
+    from app.services.avatar_proxy import ALLOWED_HOSTS
+
+    assert "cdn-avatars.huggingface.co" not in ALLOWED_HOSTS
+    assert "huggingface.co" not in ALLOWED_HOSTS
+    assert "avatars.githubusercontent.com" in ALLOWED_HOSTS
