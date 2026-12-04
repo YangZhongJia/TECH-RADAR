@@ -547,9 +547,10 @@ def test_avatar_urls_are_routed_through_our_origin():
     url = project_avatar("nginx")
     assert url is not None
     assert url.startswith("/api/v1/avatar?src=")
+    # The browser is never told to fetch github.com: it is unreachable from
+    # mainland hosts, and the CDN host is what actually serves the bytes.
     assert "github.com" not in url.split("src=")[0]
-    # The upstream is still recorded, encoded, so the proxy knows what to fetch.
-    assert "github.com" in url
+    assert "avatars.githubusercontent.com" in url
     assert project_avatar("bad/owner") is None
     assert project_avatar("") is None
 
@@ -611,14 +612,17 @@ def test_hourly_auto_publish_does_not_publish_report_drafts():
 
 
 def test_avatar_resolver_maps_github_to_cdn():
-    """github.com is unreachable from mainland hosts; api.github.com is not.
+    """github.com is unreachable from mainland hosts; the CDN answers fine.
 
-    The image URL used to rely on a redirect that happens inside the image
-    request. That redirect cannot happen if the first hop never connects, so the
-    resolver asks the API for the CDN address instead.
+    The old URL relied on a redirect inside the image request, which cannot
+    happen if the first hop never connects. The rewrite is pure string work: an
+    API lookup would hit GitHub's 60-request hourly limit during a sweep.
     """
     from app.services.avatar_proxy import _resolve
 
+    assert _resolve("https://github.com/XiaoYouChR.png?size=128") == (
+        "https://avatars.githubusercontent.com/XiaoYouChR?size=128"
+    )
     # A non-github URL is returned untouched, so the model avatars keep working.
     assert _resolve("https://avatars.githubusercontent.com/u/1?s=128") == (
         "https://avatars.githubusercontent.com/u/1?s=128"

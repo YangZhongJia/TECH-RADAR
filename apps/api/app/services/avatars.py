@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-GITHUB_AVATAR = "https://github.com/{owner}.png?size=128"
+GITHUB_AVATAR = "https://avatars.githubusercontent.com/{owner}?size=128"
 HF_AVATAR = "https://huggingface.co/api/organizations/{org}/avatar"
 
 # Our proxy. Relative so it works on any host and in dev.

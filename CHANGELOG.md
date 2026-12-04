@@ -9,9 +9,9 @@ are the release date in Asia/Shanghai.
 - Project avatars stayed as two-letter placeholders when GitHub's CDN was
   unreachable. `github.com/{owner}.png` answers with a redirect to the CDN, but
   that redirect lives inside the image request — if the first hop times out,
-  nothing follows it. The proxy now resolves the CDN address through
-  `api.github.com/users/{owner}`, which is reachable from a mainland host, and
-  retries the fetch twice.
+  nothing follows it. The URL is now rewritten to
+  `avatars.githubusercontent.com/{owner}`, which answers directly. No API call:
+  the unauthenticated limit is 60 an hour and a sweep exhausted it.
 - A failed avatar no longer pins the card to initials for the session: the 404
   is served with `Cache-Control: no-store` so the next visit asks again.
 - A new `warm_avatars` task fetches avatars for published projects and models

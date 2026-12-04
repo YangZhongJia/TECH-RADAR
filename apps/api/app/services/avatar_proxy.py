@@ -21,8 +21,6 @@ from pathlib import Path
 
 import httpx
 
-from app.core.config import settings
-
 logger = logging.getLogger("techradar.avatars")
 
 # Where the bytes live. Mounted as a volume so a redeploy does not re-fetch
@@ -78,34 +76,20 @@ def _guess_type(data: bytes) -> str:
 
 
 def _resolve(url: str) -> str:
-    """Turn a github.com/{owner}.png URL into its CDN address.
+    """Rewrite github.com/{owner}.png to the CDN address it redirects to.
 
-    github.com is unreachable from mainland hosts while api.github.com and
-    avatars.githubusercontent.com both answer, so the redirect that used to
-    happen inside the image request has to be done explicitly. The API returns
-    the CDN URL for the same avatar; anything that is not this exact shape is
-    returned untouched.
+    github.com itself is unreachable from mainland hosts, but
+    avatars.githubusercontent.com answers directly. The old flow depended on a
+    redirect inside the image request, which cannot happen if the first hop
+    never connects.
+
+    This deliberately does not call api.github.com: the unauthenticated limit is
+    60 requests an hour, and a sweep of a few hundred owners exhausted it.
     """
     match = re.fullmatch(r"https://github\.com/([A-Za-z0-9_.-]+)\.png(?:\?.*)?", url)
     if not match:
         return url
-
-    owner = match.group(1)
-    headers = {"User-Agent": "TechRadarBot/0.2.1", "Accept": "application/vnd.github+json"}
-    if settings.github_token:
-        headers["Authorization"] = f"Bearer {settings.github_token}"
-    try:
-        with httpx.Client(timeout=httpx.Timeout(12.0), follow_redirects=True) as client:
-            response = client.get(f"https://api.github.com/users/{owner}", headers=headers)
-        if response.status_code != 200:
-            return url
-        resolved = response.json().get("avatar_url")
-        if not isinstance(resolved, str) or not resolved.startswith("https://"):
-            return url
-        return resolved
-    except (httpx.HTTPError, ValueError, OSError) as exc:
-        logger.info("avatar resolve failed for %s: %s", owner, type(exc).__name__)
-        return url
+    return f"https://avatars.githubusercontent.com/{match.group(1)}?size=128"
 
 
 def fetch_cached(url: str) -> tuple[bytes, str] | None:
