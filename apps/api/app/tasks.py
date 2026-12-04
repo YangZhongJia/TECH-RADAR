@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from celery import Celery
 from celery.schedules import crontab
@@ -63,17 +63,15 @@ celery_app.conf.update(
         # Subscription plans change on release cycles, not daily.
         "collect-coding-plans": {"task": "techradar.collect", "schedule": crontab(minute=35, hour=5), "args": ("coding_plans",)},
         "rankings": {"task": "techradar.rankings", "schedule": crontab(minute=0, hour="*/6")},
-        # 23:55 Shanghai: the day's collections are in, and the report still
-        # belongs to today. build_daily_report() fills in "today" itself.
-        # Auto-review runs twice: mid-afternoon so the site is current during the
-        # day, and just before the report so the report has something to count.
-        "auto-publish-noon": {
+        # Hourly. Sources land around the clock — Hacker News every 30 minutes,
+        # GitHub every 3 hours — but review used to run twice a day, so anything
+        # collected after 13:20 sat invisible until 23:35 and the site moved in
+        # two jumps. An hourly sweep keeps the queue shallow enough that a
+        # reader sees today's material today, and the per-item confidence bar
+        # still decides what is good enough to go out.
+        "auto-publish-hourly": {
             "task": "techradar.auto_publish",
-            "schedule": crontab(minute=20, hour=13),
-        },
-        "auto-publish-evening": {
-            "task": "techradar.auto_publish",
-            "schedule": crontab(minute=35, hour=23),
+            "schedule": crontab(minute=20),
         },
         # 07:10: the overnight collections (arxiv 02:30, news 03:45, prices
         # 05:20) are done, and the site should be current before a reader opens
@@ -158,8 +156,10 @@ def daily_report() -> dict:
     # before the queue is drained would produce an empty day every time.
     reviewed = auto_publish()
     built = build_daily_report()
-    # The draft just created is not covered by the call inside auto_publish.
-    reports = publish_due_reports()
+    # Publish only the day just built. Anything else on the board is an
+    # operator's draft, and the reports page says those stay private until
+    # someone presses publish.
+    reports = publish_due_reports(date.fromisoformat(built["report_date"]))
     return {**built, "reviewed": reviewed, "reports_published": reports}
 
 

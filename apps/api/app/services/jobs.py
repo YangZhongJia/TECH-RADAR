@@ -256,16 +256,16 @@ def build_daily_report(report_date: date | None = None) -> dict[str, Any]:
             generated_intro["intro"]
             if generated_intro
             else (
-                f"本日报覆盖北京时间 {window_text} 的采集结果，"
-                "所有条目均标注来源与采集时间，AI 整理内容需人工审核后才会公开。"
+                f"本日报覆盖北京时间 {window_text} 的采集结果。"
+                "条目按来源可信度自动审核后发布，来源与采集时间逐条标注，编辑可随时复核与下架。"
             )
         )
         # English twin, built from the same window rather than translated, so the
         # English page never shows a Chinese intro under an English heading.
         report.intro_en = (
             f"This briefing covers collection between {window_text} (Asia/Shanghai). "
-            "Every item states its source and collection time; AI-drafted content is "
-            "published only after human review."
+            "Items are approved automatically by source confidence, each states its "
+            "source and collection time, and editors can review or withdraw any of them."
         )
         report.stats = {
             "partial": partial,
@@ -393,16 +393,13 @@ def auto_publish() -> dict:
             )
         db.commit()
 
-        # The report only carries published items, and a draft report is
-        # invisible. Publishing today's draft here is what actually gets the
-        # day onto the site without an operator; the per-item bar above is the
-        # gate that replaces the manual one.
-        reports = publish_due_reports()
+        # Deliberately no report publishing here. This runs every hour, and a
+        # draft an operator just built must not go live on its own; the
+        # scheduled daily_report task publishes the one it builds.
         return {
             "published": approved,
             "skipped": skipped,
             "sections": per_section,
-            "reports_published": reports,
         }
     finally:
         db.close()
@@ -518,19 +515,24 @@ def _quoted_subject_is_english(text: str) -> bool:
     return _looks_english(text[start + 1:end])
 
 
-def publish_due_reports() -> int:
+def publish_due_reports(report_date: date | None = None) -> int:
     """Publish reports that are ready for the public site.
 
     A report is ready when it was explicitly approved, or when its items were
     already gated by `auto_publish`. The second case is why the site stays
     current with no operator: the per-item confidence bar did the reviewing, so
     holding the report itself back would only delay content that already passed.
+
+    `report_date` narrows this to one day, which is what the scheduled task
+    uses. Without it a manual draft would go out on the next sweep, and the
+    reports page promises a draft stays private until someone publishes it.
     """
     db: Session = SessionLocal()
     try:
-        rows = db.execute(
-            select(DailyReport).where(DailyReport.status.in_(("approved", "draft")))
-        ).scalars().all()
+        stmt = select(DailyReport).where(DailyReport.status.in_(("approved", "draft")))
+        if report_date is not None:
+            stmt = stmt.where(DailyReport.report_date == report_date)
+        rows = db.execute(stmt).scalars().all()
         for report in rows:
             report.status = "published"
             report.published_at = datetime.now(UTC)

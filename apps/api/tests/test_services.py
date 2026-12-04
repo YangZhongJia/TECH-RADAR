@@ -587,3 +587,24 @@ def test_partial_flag_does_not_mark_finished_days():
     assert partial_for(7, 10) is True   # morning build really is incomplete
     assert partial_for(15, 0) is True
     assert partial_for(23, 55) is False  # the closing run
+
+
+def test_hourly_auto_publish_does_not_publish_report_drafts():
+    """A manual draft must not leak out on the next hourly sweep.
+
+    The reports page tells the operator a draft stays private until they press
+    publish. auto_publish runs every hour, so calling publish_due_reports from
+    there would make that promise false within the hour.
+    """
+    import inspect
+
+    from app.services import jobs
+
+    src = inspect.getsource(jobs.auto_publish)
+    assert "publish_due_reports(" not in src
+
+    # And the scheduled task narrows it to the day it just built.
+    from app import tasks
+
+    task_src = inspect.getsource(tasks.daily_report)
+    assert 'date.fromisoformat(built["report_date"])' in task_src

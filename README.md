@@ -9,7 +9,7 @@
 **把全球开源项目、AI 模型与社区讨论，整理成可核验的中文技术情报**
 
 每天自动采集 GitHub · Hugging Face · Hacker News · arXiv · SWE-bench，
-每条都带来源、时间窗口与算法版本；AI 整理的草稿必须人工审核后才公开。
+每条都带来源、时间窗口与算法版本；AI 整理的内容按来源可信度自动审核后发布，编辑可随时复核与下架。
 
 [![Live](https://img.shields.io/badge/线上-www.chidan365.cn-22d3ee?style=flat-square)](https://www.chidan365.cn/)
 [![Python](https://img.shields.io/badge/Python-3.12-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
@@ -35,7 +35,7 @@
 还得自己分辨哪些是炒作、哪些是真进展。
 
 TECH RADAR 把这些汇到一处，并且**把可信度写进页面**：每个数字都标注来源与采集时间，
-每个榜单都带算法版本与时间窗口，AI 生成的文字在通过人工审核前不会出现在公开页面。
+每个榜单都带算法版本与时间窗口，AI 生成的文字在通过自动审核前不会出现在公开页面。
 
 **不做的事**：不编造数据，不做未标注来源的排名，不把 AI 的推测当成事实。
 
@@ -104,8 +104,9 @@ flowchart LR
   D --> E[(PostgreSQL)]
 
   E --> F[规则引擎 / LLM]
-  F --> G[待审核草稿]
-  G -->|人工审核| H[已发布]
+  F --> G[待审核队列]
+  G -->|自动审核 · 每小时| H[已发布]
+  G -.->|编辑复核 / 下架| G
 
   H --> I[公开 API]
   I --> J[Vue 3 前端]
@@ -115,7 +116,7 @@ flowchart LR
 - **单体优先**：MVP 不拆微服务，采集、分析、审核、发布在同一个后端里解耦
 - **故障隔离**：每个数据源独立适配器，一个源失败不阻断其他源
 - **双列内容**：`description_zh` / `description_en` 各存一份，接口按请求语言返回单一语言
-- **审核闸门**：`in_review` 的内容不会出现在公开 API，只有 `published` 可读
+- **审核闸门**：`in_review` 的内容不会出现在公开 API，只有 `published` 可读。自动审核每小时运行一次，按来源可信度阈值放行；编辑可随时复核或下架
 
 ## 目录
 

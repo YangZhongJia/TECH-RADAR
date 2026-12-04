@@ -3,6 +3,32 @@
 All notable changes to TECH RADAR. Versions follow semantic versioning; dates
 are the release date in Asia/Shanghai.
 
+## [0.2.1] - 2026-12-04
+
+### Changed
+- Automatic review runs hourly instead of twice a day. Overnight collections
+  used to sit in the queue until 13:20, so the site moved in two jumps; it now
+  stays current through the day.
+- The scheduled report task reviews, builds and **publishes** its own day. The
+  publish step used to be missing, so a 23:55 report went live thirteen hours
+  later and the morning page always showed yesterday.
+- A second report run at 07:10 puts the overnight collection on the site before
+  anyone opens it. The 23:55 run replaces it with the finished day.
+- `partial` now treats the final hour as a complete day, so a finished report no
+  longer says 当日尚未结束 forever.
+
+### Fixed
+- An operator's report draft can no longer be published by the hourly sweep.
+  `auto_publish` no longer touches reports at all; only the scheduled task
+  publishes, and only the date it just built.
+
+### Docs
+- The site claimed AI content was "published only after human review". That
+  stopped being true when automatic approval shipped. The daily intros, the
+  sidebar note, the project-analysis labels, the about page and the README now
+  describe the actual gate: automatic approval by source confidence, with
+  editorial review and withdrawal available afterwards — in all six locales.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added
