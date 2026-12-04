@@ -27,7 +27,11 @@ logger = logging.getLogger("techradar.avatars")
 
 # Where the bytes live. Mounted as a volume so a redeploy does not re-fetch
 # every avatar; losing it only costs one round trip per image.
-CACHE_DIR = Path("/tmp/techradar-avatars")
+# A named volume, not /tmp: the proxy serves from the api container while the
+# warm task fills the cache from the worker, and /tmp is per container and is
+# wiped on every redeploy. Sharing it means one fetch serves every visitor and
+# survives a release.
+CACHE_DIR = Path("/var/cache/techradar-avatars")
 
 # Only these hosts may be proxied. Without an allow-list the endpoint would be
 # an open fetch proxy: anyone could make our server request an arbitrary URL.

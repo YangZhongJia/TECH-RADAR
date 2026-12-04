@@ -15,7 +15,12 @@ are the release date in Asia/Shanghai.
 - A failed avatar no longer pins the card to initials for the session: the 404
   is served with `Cache-Control: no-store` so the next visit asks again.
 - A new `warm_avatars` task fetches avatars for published projects and models
-  twice a day, so a reader never waits on the CDN.
+  twice a day, so a reader never waits on the CDN. It runs six fetches at a
+  time; serially it exceeded its own timeout past a couple of hundred entries.
+- The avatar cache moved from `/tmp` to a named volume shared by the api and
+  worker containers. `/tmp` is per container and is wiped on every deploy, so
+  the cache was rebuilt from whatever the browser happened to request — which
+  is why the same card showed an image one day and initials the next.
 
 ## [0.2.1] - 2026-12-04
 

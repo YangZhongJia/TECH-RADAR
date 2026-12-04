@@ -545,12 +545,13 @@ def warm_avatar_cache(limit: int = 200) -> dict:
             if url:
                 wanted.append(url)
 
-        fetched = failed = 0
+        from concurrent.futures import ThreadPoolExecutor
+        from urllib.parse import parse_qs, urlsplit
+
+        upstreams: list[str] = []
         seen: set[str] = set()
         for proxied in wanted:
             # The proxy takes the upstream URL; strip our own wrapper.
-            from urllib.parse import parse_qs, urlsplit
-
             parts = urlsplit(proxied)
             if not parts.path.endswith("/avatar"):
                 continue
@@ -558,11 +559,16 @@ def warm_avatar_cache(limit: int = 200) -> dict:
             if not upstream or upstream in seen:
                 continue
             seen.add(upstream)
-            if avatar_proxy.fetch_cached(upstream) is None:
-                failed += 1
-            else:
-                fetched += 1
-        return {"checked": len(seen), "fetched": fetched, "failed": failed}
+            upstreams.append(upstream)
+
+        # Serial fetches took longer than the task's own timeout once the list
+        # grew past a couple of hundred. Each one is network-bound, so a small
+        # pool finishes the sweep in a fraction of the time without hammering
+        # the API.
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(avatar_proxy.fetch_cached, upstreams))
+        fetched = sum(1 for r in results if r is not None)
+        return {"checked": len(upstreams), "fetched": fetched, "failed": len(upstreams) - fetched}
     finally:
         db.close()
 
