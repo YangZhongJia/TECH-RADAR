@@ -681,3 +681,21 @@ def test_dashboard_route_is_registered_and_guarded():
     # The handler depends on the admin guard; a bare function would not.
     source = __import__("inspect").getsource(admin.dashboard)
     assert "require_admin" in source
+
+
+def test_avatar_fetch_validates_the_resolved_target_not_the_source():
+    """Hugging Face is not on the allow-list; the proxy it rewrites to is.
+
+    Checking the original URL first rejected every HF avatar before the rewrite
+    could run, which is why those models stayed on monograms after the route was
+    added. The check belongs on the destination.
+    """
+    import inspect
+
+    from app.services import avatar_proxy
+
+    src = inspect.getsource(avatar_proxy.fetch_cached)
+    resolved_at = src.index("target = _resolve(url)")
+    checked_at = src.index("_host_allowed(target)")
+    assert resolved_at < checked_at
+    assert "if not _host_allowed(url)" not in src

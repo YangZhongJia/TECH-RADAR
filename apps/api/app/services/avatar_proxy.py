@@ -117,10 +117,9 @@ def fetch_cached(url: str) -> tuple[bytes, str] | None:
         except OSError:
             pass
 
-    if not _host_allowed(url):
-        return None
-
-    # github.com is blocked on some networks; ask the API for the CDN address.
+    # Resolve first, then validate the *destination*: a source host with no
+    # route (Hugging Face, github.com) is rewritten to one that does work, so
+    # checking the original would reject a URL the proxy can actually fetch.
     target = _resolve(url)
     if not _host_allowed(target):
         return None
