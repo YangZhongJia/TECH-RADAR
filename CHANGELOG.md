@@ -3,6 +3,27 @@
 All notable changes to TECH RADAR. Versions follow semantic versioning; dates
 are the release date in Asia/Shanghai.
 
+## [0.3.1] - 2026-12-05
+
+### Added
+- `polish-copy`: rewrites a project's Chinese blurb into a one-line answer to
+  "what is this for" plus a short second paragraph, using the LLM and storing
+  the result on the row with `copy_polished_at` so a later run skips it. Runs
+  from the CLI and three times a night for newly collected projects.
+- Model and org avatars now render: the proxy routes Hugging Face through a
+  reachable image proxy, which was the only thing keeping 41 models on monograms.
+
+### Fixed
+- Three vendor logos (`kimi_code`, `trae_cn`, `zhipu_glm`) were saved HTML pages
+  with an `.svg` extension, so every plan row for those vendors showed a broken
+  image. Two now use the vendors' real icons; Trae publishes nothing fetchable,
+  so it falls back to its monogram instead of a broken file.
+- The vendor logo tile is light in both themes. Dark artwork on a dark tile was
+  invisible, and two SVGs flipped to white under a dark OS theme regardless of
+  the site's own theme.
+- Avatars pointing at gravatar, which has no route from the deployment, are
+  dropped rather than requested.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added

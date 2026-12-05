@@ -1,6 +1,6 @@
 [project]
 name = "tech-radar-api"
-version = "0.3.0"
+version = "0.3.1"
 description = "TECH RADAR public intelligence API"
 requires-python = ">=3.12,<3.14"
 dependencies = [

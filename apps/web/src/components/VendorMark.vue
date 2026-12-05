@@ -29,9 +29,9 @@ const ICON_FILE: Record<string, string> = {
   zed: 'zed.png',
   cline: 'cline.png',
   opencode: 'opencode.svg',
-  zhipu_glm: 'zhipu_glm.svg',
+  zhipu_glm: 'zhipu_glm.ico',
   zai_glm: 'zai_glm.svg',
-  kimi_code: 'kimi_code.svg',
+  kimi_code: 'kimi_code.ico',
   minimax_token: 'minimax_token.ico',
   volcengine_ark: 'volcengine_ark.png',
   tencent_coding: 'tencent_coding.ico',
@@ -41,7 +41,6 @@ const ICON_FILE: Record<string, string> = {
   stepfun: 'stepfun.svg',
   codebuddy_cn: 'codebuddy_cn.png',
   qoder_cn: 'qoder_cn.svg',
-  trae_cn: 'trae_cn.svg',
   trae_intl: 'trae_intl.png',
   augment: 'augment.svg',
   warp: 'warp.png',
@@ -103,9 +102,12 @@ const fallbackLabel = computed(
   flex: 0 0 auto;
   border-radius: 6px;
   overflow: hidden;
-  /* A hairline keeps white-on-white marks (OpenAI, Cursor) visible. */
-  box-shadow: inset 0 0 0 1px var(--border);
-  background: var(--surface-2);
+  /* A light tile in both themes. Most vendor marks are dark artwork, and a
+     dark tile made them disappear; the hairline keeps the tile's edge visible
+     on a dark page, and the few light-on-light marks get a dark fill at the
+     source instead. */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
+  background: #f4f6fa;
 }
 
 .vendor-logo img {

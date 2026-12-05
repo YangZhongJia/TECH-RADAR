@@ -31,18 +31,19 @@ def project_avatar(owner: str | None) -> str | None:
     return _proxied(GITHUB_AVATAR.format(owner=owner))
 
 
-# Hugging Face answers nowhere from this host: huggingface.co resolves to a
-# poisoned address and cdn-avatars.huggingface.co times out. Pointing the
-# browser at a URL we know fails only costs a round trip before the same
-# fallback, so the field is left empty and the UI draws its monogram directly.
-_UNREACHABLE_AVATAR_HOSTS = ("huggingface.co", "hf.co", "hf-mirror.com")
+# Hosts with no route from this deployment. Gravatar especially: a request to
+# it hangs until timeout, so an empty field (the UI's monogram) is better than
+# a round trip that cannot succeed. Hugging Face is not listed — the proxy
+# reaches it through an image proxy, so those avatars do render.
+_UNREACHABLE_AVATAR_HOSTS = ("gravatar.com", "hf.co", "hf-mirror.com")
 
 
 def model_avatar(model) -> str | None:
-    """Hugging Face org avatar, routed through our proxy.
+    """Model or org avatar, routed through our proxy.
 
-    Returns None while the host is unreachable from the deployment: an empty
-    field means "no image" to the UI, which skips the request entirely.
+    The stored value is the CDN URL resolved at collection time; older rows may
+    already hold a relative path, which is passed through untouched. A host we
+    cannot reach returns None so the UI skips the request entirely.
     """
     raw = getattr(model, "avatar_url", None)
     if not raw:

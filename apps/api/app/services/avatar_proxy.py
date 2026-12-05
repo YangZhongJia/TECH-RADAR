@@ -18,6 +18,7 @@ import hashlib
 import logging
 import re
 from pathlib import Path
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -40,8 +41,15 @@ ALLOWED_HOSTS = frozenset(
     {
         "github.com",
         "avatars.githubusercontent.com",
+        # Public image proxy. Hugging Face is unreachable from this host, but
+        # wsrv.nl can fetch it and hands back the same bytes over a route that
+        # does work, so model and org avatars stop degrading to monograms.
+        "wsrv.nl",
     }
 )
+
+# Hosts we cannot reach directly but can reach through the image proxy.
+_PROXIED_VIA = {"cdn-avatars.huggingface.co", "huggingface.co"}
 
 MAX_BYTES = 512 * 1024
 TIMEOUT = httpx.Timeout(10.0)
@@ -88,9 +96,15 @@ def _resolve(url: str) -> str:
     60 requests an hour, and a sweep of a few hundred owners exhausted it.
     """
     match = re.fullmatch(r"https://github\.com/([A-Za-z0-9_.-]+)\.png(?:\?.*)?", url)
-    if not match:
-        return url
-    return f"https://avatars.githubusercontent.com/{match.group(1)}?size=128"
+    if match:
+        return f"https://avatars.githubusercontent.com/{match.group(1)}?size=128"
+
+    parts = urlsplit(url)
+    if (parts.hostname or "").lower() in _PROXIED_VIA:
+        # Ask the proxy for a 128px PNG so the result is uniform and small.
+        target = f"{parts.hostname}{parts.path}"
+        return f"https://wsrv.nl/?url={quote(target, safe='')}&w=128&output=png"
+    return url
 
 
 def fetch_cached(url: str) -> tuple[bytes, str] | None:

@@ -305,6 +305,9 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="regenerate only rows written by a different model than the configured one",
     )
+    polish = sub.add_parser("polish-copy", help="rewrite project blurbs so they read at a glance (LLM)")
+    polish.add_argument("--limit", type=int, default=60, help="how many projects this run")
+    polish.add_argument("--force", action="store_true", help="redo rows already marked as polished")
     enrich = sub.add_parser("enrich", help="regenerate Chinese descriptions, using the LLM when configured")
     enrich.add_argument("--limit", type=int, default=0, help="0 = all projects")
     enrich.add_argument("--force", action="store_true", help="also rewrite summaries that are already Chinese")
@@ -470,6 +473,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "sitemap":
         print(json.dumps(write_sitemap(args.output), ensure_ascii=False))
+        return 0
+    if args.command == "polish-copy":
+        from app.services.copy_polish import polish_projects
+
+        db = SessionLocal()
+        try:
+            result = polish_projects(db, limit=args.limit, force=args.force)
+        finally:
+            db.close()
+        print(json.dumps(result, ensure_ascii=False))
         return 0
     if args.command == "bootstrap":
         from app.db.session import Base, engine

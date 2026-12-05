@@ -97,6 +97,9 @@ class Project(Base, TimestampMixin):
     description_original: Mapped[str | None] = mapped_column(Text)
     description_zh: Mapped[str | None] = mapped_column(Text)
     one_liner_zh: Mapped[str | None] = mapped_column(String(200))
+    # When the polish run last rewrote the Chinese copy. Null means "not yet";
+    # a re-run only touches those unless it is explicitly forced.
+    copy_polished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     description_en: Mapped[str | None] = mapped_column(Text)
     one_liner_en: Mapped[str | None] = mapped_column(String(200))
     homepage_url: Mapped[str | None] = mapped_column(Text)

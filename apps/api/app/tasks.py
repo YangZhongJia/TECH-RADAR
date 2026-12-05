@@ -68,6 +68,14 @@ celery_app.conf.update(
         # reach. Warming the cache twice a day means a reader never waits on it,
         # and a failed fetch is retried next run rather than shown as initials.
         "warm-avatars": {"task": "techradar.warm_avatars", "schedule": crontab(minute=40, hour="*/12")},
+        # New projects arrive with a machine-translated blurb. Rewriting the
+        # backlog runs inside the cheap window and only touches rows that have
+        # never been polished, so a steady state costs one query.
+        "polish-copy": {
+            "task": "techradar.polish_copy",
+            "schedule": crontab(minute=50, hour="2,4,6"),
+            "kwargs": {"limit": 40},
+        },
         # Hourly. Sources land around the clock — Hacker News every 30 minutes,
         # GitHub every 3 hours — but review used to run twice a day, so anything
         # collected after 13:20 sat invisible until 23:35 and the site moved in
@@ -141,6 +149,17 @@ def auto_publish_task() -> dict:
 @celery_app.task(name="techradar.backfill_news_translation")
 def backfill_news_translation_task(limit: int = 40) -> dict:
     return backfill_news_translation(limit)
+
+
+@celery_app.task(name="techradar.polish_copy")
+def polish_copy(limit: int = 60, force: bool = False) -> dict:
+    from app.services.copy_polish import polish_projects
+
+    db = SessionLocal()
+    try:
+        return polish_projects(db, limit=limit, force=force)
+    finally:
+        db.close()
 
 
 @celery_app.task(name="techradar.warm_avatars")

@@ -633,17 +633,20 @@ def test_avatar_resolver_maps_github_to_cdn():
     assert _resolve("https://example.com/x.png") == "https://example.com/x.png"
 
 
-def test_model_avatars_skip_the_unreachable_huggingface_hosts():
-    """A URL we know cannot resolve is worse than no URL.
+def test_model_avatars_route_huggingface_through_the_image_proxy():
+    """Hugging Face has no direct route here, but the proxy does.
 
-    huggingface.co resolves to a poisoned address here and its CDN times out, so
-    emitting the URL would cost a request and a 404 before the same fallback.
-    The field stays None and the UI draws its monogram directly.
+    So the URL is emitted (404 through the proxy would only cost a round trip),
+    while gravatar, which nothing can reach, is dropped so the UI skips it.
     """
     from app.services.avatars import model_avatar
+    from app.services.avatar_proxy import ALLOWED_HOSTS, _resolve
 
     class WithHf:
         avatar_url = "https://cdn-avatars.huggingface.co/v1/production/x.png"
+
+    class WithGravatar:
+        avatar_url = "https://www.gravatar.com/avatar/abc?s=64"
 
     class WithGithub:
         avatar_url = "https://avatars.githubusercontent.com/u/1?s=128"
@@ -651,14 +654,13 @@ def test_model_avatars_skip_the_unreachable_huggingface_hosts():
     class Empty:
         avatar_url = None
 
-    assert model_avatar(WithHf()) is None
+    assert model_avatar(WithHf()) is not None
+    assert model_avatar(WithGravatar()) is None
     assert model_avatar(Empty()) is None
     assert model_avatar(WithGithub()) is not None
-    # The allow-list agrees: the proxy will not attempt an unreachable host.
-    from app.services.avatar_proxy import ALLOWED_HOSTS
-
-    assert "cdn-avatars.huggingface.co" not in ALLOWED_HOSTS
-    assert "huggingface.co" not in ALLOWED_HOSTS
+    # The HF CDN is rewritten to the image proxy, which can actually fetch it.
+    assert _resolve("https://cdn-avatars.huggingface.co/v1/x.png").startswith("https://wsrv.nl/?url=")
+    assert "wsrv.nl" in ALLOWED_HOSTS
     assert "avatars.githubusercontent.com" in ALLOWED_HOSTS
 
 
