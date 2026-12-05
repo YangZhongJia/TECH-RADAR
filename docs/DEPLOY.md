@@ -139,6 +139,26 @@ docker compose logs -f --tail=100 web
 定时任务（Celery beat，UTC）：HN 每 30 分钟、GitHub 每 3 小时、HF 每 6 小时、
 arXiv 每天 02:30、SWE-bench 每天 04:45、榜单每 6 小时、日报草稿每天 22:30（北京时间 06:30）。
 
+## 磁盘维护
+
+一台 50G 的机器跑满过两次，两次都把 Postgres 拖到无法启动（`No space left on
+device` 会让它反复重启并重建恢复流程）。真正的原因不是数据，是每次部署留下一个
+旧镜像：一天之内堆到 238 个、15.5G。
+
+部署后执行一次即可，或交给下面的每日任务：
+
+```bash
+docker image prune -af            # 悬空与旧 tag 镜像
+docker builder prune -af          # 构建缓存
+journalctl --vacuum-size=200M     # systemd 日志
+```
+
+`/usr/local/bin/techradar-housekeeping.sh`（每天 04:30，root crontab）做这三件事。
+另外 `docker-compose.yml` 给每个服务设了 `max-size: 10m / max-file: 3`，容器日志
+不会再无限增长。
+
+排查顺序：`df -h /` → `docker system df` → `du -sh /var/log/*`。
+
 ## 常见问题
 
 | 现象 | 原因 / 处理 |
@@ -149,3 +169,5 @@ arXiv 每天 02:30、SWE-bench 每天 04:45、榜单每 6 小时、日报草稿�
 | 构建时 pip/npm 被杀 | 内存不足，加 swap：`fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile` |
 | GitHub 采集 403 | 未配 `GITHUB_TOKEN`，限流 60 次/小时 |
 | 80 端口被占用 | `.env` 里改 `WEB_PORT=8080` |
+| 全站 500、Postgres 反复重启 | 磁盘满。`df -h /`，然后按「磁盘维护」清理；数据库会自行恢复 |
+| 图片全变字母 | `/api/v1/avatar` 上游不可达；`docker compose exec api python -c "from app.services.jobs import warm_avatar_cache; print(warm_avatar_cache(300))"` 预热并看失败数 |
