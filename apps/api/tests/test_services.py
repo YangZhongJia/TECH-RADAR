@@ -639,8 +639,8 @@ def test_model_avatars_route_huggingface_through_the_image_proxy():
     So the URL is emitted (404 through the proxy would only cost a round trip),
     while gravatar, which nothing can reach, is dropped so the UI skips it.
     """
-    from app.services.avatars import model_avatar
     from app.services.avatar_proxy import ALLOWED_HOSTS, _resolve
+    from app.services.avatars import model_avatar
 
     class WithHf:
         avatar_url = "https://cdn-avatars.huggingface.co/v1/production/x.png"
