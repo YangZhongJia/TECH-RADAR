@@ -666,6 +666,19 @@ def feedback_queue(
     )
 
 
+@router.get("/dashboard")
+def dashboard(
+    request: Request,
+    days: int = Query(30, ge=1, le=180),
+    db: Session = Depends(get_db),
+    _: AdminUser = Depends(require_admin),
+):
+    """Everything an operator checks on one screen; see services.dashboard."""
+    from app.services.dashboard import build_dashboard
+
+    return envelope(request, build_dashboard(db, days))
+
+
 @router.get("/analytics")
 def analytics(
     request: Request,

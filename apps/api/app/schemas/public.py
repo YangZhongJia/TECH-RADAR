@@ -508,6 +508,97 @@ class VisitorRow(BaseModel):
     last_seen_at: datetime
 
 
+class DashboardTrafficPoint(BaseModel):
+    view_date: date
+    visitors: int
+    views: int
+    human: int
+    bot: int
+
+
+class DashboardHourPoint(BaseModel):
+    hour: int
+    views: int
+    visitors: int
+
+
+class DashboardPath(BaseModel):
+    path: str
+    visitors: int
+    views: int
+
+
+class DashboardTraffic(BaseModel):
+    today_visitors: int
+    today_views: int
+    today_human: int
+    today_bot: int
+    yesterday_visitors: int
+    yesterday_views: int
+    last7_visitors: int
+    last7_views: int
+    last30_visitors: int
+    last30_views: int
+    prev_visitors: int
+    prev_views: int
+    days: list[DashboardTrafficPoint]
+    hours: list[DashboardHourPoint]
+    top_paths: list[DashboardPath]
+
+
+class DashboardEngagement(BaseModel):
+    likes_total: int
+    likes_today: int
+    likes_7d: int
+    submissions_total: int
+    submissions_7d: int
+    submissions_pending: int
+    feedback_total: int
+    feedback_7d: int
+    feedback_pending: int
+
+
+class DashboardContent(BaseModel):
+    projects: int
+    agents: int
+    models: int
+    reports: int
+    published_items: int
+    pending_review: int
+    published_today: int
+    report_today_items: int | None
+    report_today_status: str | None
+
+
+class DashboardSource(BaseModel):
+    key: str
+    name: str
+    status: str
+    enabled: bool
+    last_success_at: datetime | None
+    last_error_at: datetime | None
+    items_in_range: int
+    runs_in_range: int
+    failed_runs_in_range: int
+
+
+class DashboardCollection(BaseModel):
+    runs_24h: int
+    failed_24h: int
+    created_24h: int
+    last_run_at: datetime | None
+
+
+class AdminDashboard(BaseModel):
+    generated_at: datetime
+    range_days: int
+    traffic: DashboardTraffic
+    engagement: DashboardEngagement
+    content: DashboardContent
+    sources: list[DashboardSource]
+    collection: DashboardCollection
+
+
 class AdminAnalytics(BaseModel):
     today_visitors: int
     today_views: int

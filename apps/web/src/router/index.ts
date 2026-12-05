@@ -40,6 +40,7 @@ const router = createRouter({
       { path: 'items', name: 'admin-items', component: () => import('@/views/admin/AdminItems.vue') },
       { path: 'sources', name: 'admin-sources', component: () => import('@/views/admin/AdminSources.vue') },
       { path: 'tasks', name: 'admin-tasks', component: () => import('@/views/admin/AdminTasks.vue') },
+      { path: 'dashboard', name: 'admin-dashboard', component: () => import('@/views/admin/AdminDashboard.vue') },
       { path: 'analytics', name: 'admin-analytics', component: () => import('@/views/admin/AdminAnalytics.vue') },
       { path: 'feedback', name: 'admin-feedback', component: () => import('@/views/admin/AdminFeedback.vue') },
       { path: 'reports', name: 'admin-reports', component: () => import('@/views/admin/AdminReports.vue') },

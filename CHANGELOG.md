@@ -3,6 +3,22 @@
 All notable changes to TECH RADAR. Versions follow semantic versioning; dates
 are the release date in Asia/Shanghai.
 
+## [0.3.0] - 2026-12-05
+
+### Added
+- Admin dashboard at `/admin/dashboard`: traffic (today, yesterday, 7/30-day,
+  the equal-length period before it), a daily trend chart of views and visitors,
+  today's hour-of-day shape, the busiest paths, engagement (likes, submissions,
+  feedback and what is waiting), content totals with today's published count and
+  whether today's briefing exists, and per-source health with last success,
+  failures and items collected in the window.
+- `GET /api/v1/admin/dashboard?days=N`, computed on every request. A cached
+  dashboard is easier to serve and easier to distrust.
+
+### Changed
+- The aggregation lives in `app/services/dashboard.py` rather than in the route,
+  so the numbers can be verified without an authenticated HTTP session.
+
 ## [0.2.6] - 2026-12-04
 
 ### Changed

@@ -487,3 +487,92 @@ export interface LikesData {
   liked: boolean
   observed_at: string
 }
+
+export interface DashboardTrafficPoint {
+  view_date: string
+  visitors: number
+  views: number
+  human: number
+  bot: number
+}
+
+export interface DashboardHourPoint {
+  hour: number
+  views: number
+  visitors: number
+}
+
+export interface DashboardPath {
+  path: string
+  visitors: number
+  views: number
+}
+
+export interface AdminDashboardTraffic {
+  today_visitors: number
+  today_views: number
+  today_human: number
+  today_bot: number
+  yesterday_visitors: number
+  yesterday_views: number
+  last7_visitors: number
+  last7_views: number
+  last30_visitors: number
+  last30_views: number
+  prev_visitors: number
+  prev_views: number
+  days: DashboardTrafficPoint[]
+  hours: DashboardHourPoint[]
+  top_paths: DashboardPath[]
+}
+
+export interface AdminDashboardEngagement {
+  likes_total: number
+  likes_today: number
+  likes_7d: number
+  submissions_total: number
+  submissions_7d: number
+  submissions_pending: number
+  feedback_total: number
+  feedback_7d: number
+  feedback_pending: number
+}
+
+export interface AdminDashboardContent {
+  projects: number
+  agents: number
+  models: number
+  reports: number
+  published_items: number
+  pending_review: number
+  published_today: number
+  report_today_items: number | null
+  report_today_status: string | null
+}
+
+export interface AdminDashboardSource {
+  key: string
+  name: string
+  status: string
+  enabled: boolean
+  last_success_at: string | null
+  last_error_at: string | null
+  items_in_range: number
+  runs_in_range: number
+  failed_runs_in_range: number
+}
+
+export interface AdminDashboardData {
+  generated_at: string
+  range_days: number
+  traffic: AdminDashboardTraffic
+  engagement: AdminDashboardEngagement
+  content: AdminDashboardContent
+  sources: AdminDashboardSource[]
+  collection: {
+    runs_24h: number
+    failed_24h: number
+    created_24h: number
+    last_run_at: string | null
+  }
+}

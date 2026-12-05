@@ -660,3 +660,22 @@ def test_model_avatars_skip_the_unreachable_huggingface_hosts():
     assert "cdn-avatars.huggingface.co" not in ALLOWED_HOSTS
     assert "huggingface.co" not in ALLOWED_HOSTS
     assert "avatars.githubusercontent.com" in ALLOWED_HOSTS
+
+
+def test_dashboard_route_is_registered_and_guarded():
+    """The dashboard must exist and must require an admin.
+
+    It returns traffic, pending counts and per-source failures — the shape of
+    the operation. Serving that without a session would hand an anonymous
+    visitor a map of what is broken.
+    """
+    from app.api import admin
+    from app.main import app
+    from app.services.dashboard import build_dashboard
+
+    paths = {route.path for route in app.routes}
+    assert "/api/v1/admin/dashboard" in paths
+    assert callable(build_dashboard)
+    # The handler depends on the admin guard; a bare function would not.
+    source = __import__("inspect").getsource(admin.dashboard)
+    assert "require_admin" in source
