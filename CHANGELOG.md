@@ -3,6 +3,20 @@
 All notable changes to TECH RADAR. Versions follow semantic versioning; dates
 are the release date in Asia/Shanghai.
 
+## [0.3.2] - 2026-12-06
+
+### Fixed
+- Project avatars on the home ranking panel and the rankings page showed blank
+  squares. `avatars.githubusercontent.com/<login>` answers 200 with a generic
+  placeholder for accounts without a custom image, so the image "loaded" and the
+  UI had nothing to fall back on. Collection now stores the owner avatar the
+  GitHub API reports (it carries the numeric id and always resolves), avatars
+  prefer it, and a backfill command filled the rows that predate the column —
+  436/436 projects.
+- Two translation tests asserted that the network was unreachable; they passed
+  only while the free endpoint was down and flipped when it came back. They now
+  stub the translator, which is what the fallback contract is about.
+
 ## [0.3.1] - 2026-12-05
 
 ### Added
