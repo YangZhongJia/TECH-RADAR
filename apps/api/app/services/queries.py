@@ -100,7 +100,7 @@ def project_card(project: Project, analysis: ProjectAnalysis | None = None, heat
         archived=project.archived,
         heat_score=heat,
         recommendation_label=analysis.recommendation_label if analysis else None,
-        avatar_url=project_avatar(project.owner),
+        avatar_url=project_avatar(project.owner, project.owner_avatar_url),
     )
 
 
@@ -512,7 +512,7 @@ def ranking_out(db: Session, definition: RankingDefinition, period: str | None =
                 delta=float(delta) if delta is not None else None,
                 trend="up" if (delta or 0) > 0 else ("down" if (delta or 0) < 0 else "flat"),
                 avatar_url=(
-                    project_avatar(entity.owner)
+                    project_avatar(entity.owner, entity.owner_avatar_url)
                     if entry.entity_type == "project"
                     else project_avatar(entity.slug.partition("--")[0])
                     if entry.entity_type == "agent"

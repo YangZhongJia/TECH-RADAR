@@ -23,8 +23,16 @@ def _proxied(upstream: str) -> str:
     return f"{PROXY_PATH}?src={quote(upstream, safe='')}"
 
 
-def project_avatar(owner: str | None) -> str | None:
-    """GitHub account/org avatar, routed through our proxy."""
+def project_avatar(owner: str | None, avatar_url: str | None = None) -> str | None:
+    """GitHub account/org avatar, routed through our proxy.
+
+    `avatar_url` is the URL the GitHub API reported for the owner. Prefer it:
+    the login path (`avatars.githubusercontent.com/<login>`) returns a blank
+    placeholder for accounts without a custom image, which reads as a broken
+    icon, while the API URL carries the numeric id and always resolves.
+    """
+    if avatar_url and avatar_url.startswith("https://"):
+        return _proxied(avatar_url)
     owner = (owner or "").strip()
     if not owner or "/" in owner or " " in owner:
         return None

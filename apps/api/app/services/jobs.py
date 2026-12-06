@@ -537,7 +537,9 @@ def warm_avatar_cache(limit: int = 200) -> dict:
         )
         wanted: list[str] = []
         for project in projects:
-            url = project_avatar(project.owner)
+            # Prefer the API-reported avatar: the login path can return a blank
+            # placeholder, and warming that would cache the blank.
+            url = project_avatar(project.owner, project.owner_avatar_url)
             if url:
                 wanted.append(url)
         for model in db.execute(select(AIModel).limit(limit)).scalars().all():

@@ -136,10 +136,18 @@ def test_bilingual_source_yields_one_language_per_column():
     assert not any("\u4e00" <= ch <= "\u9fff" for ch in en)
 
 
-def test_pipe_separated_bilingual_keeps_chinese_half_only():
-    from app.services.translate import to_chinese
+def test_pipe_separated_bilingual_keeps_chinese_half_only(monkeypatch):
+    """With no translator available, an English-only half yields nothing.
 
-    assert to_chinese(None, "AutoClip|The open-source OpusClip alternative") == ""
+    The network is not part of the contract, so it is stubbed out: the free
+    translation endpoint is reachable on some machines and not others, and a
+    test that flips with connectivity is not testing anything.
+    """
+    from app.services import translate
+
+    monkeypatch.setattr(translate, "_translate", lambda db, text, target: None)
+    monkeypatch.setattr(translate, "_llm_translation", lambda text: None)
+    assert translate.to_chinese(None, "AutoClip|The open-source OpusClip alternative") == ""
 
 
 def test_units_stay_attached_when_stripping_the_other_script():
@@ -166,10 +174,16 @@ def test_content_language_pick_never_crosses_languages():
         set_language(None)
 
 
-def test_project_description_falls_back_to_template_not_english():
+def test_project_description_falls_back_to_template_not_english(monkeypatch):
     """With no translator and an English-only source, the Chinese column gets a
     Chinese template -- never the English sentence."""
+    from app.services import translate
     from app.services.normalization import chinese_description
+
+    # Stub the translator: otherwise this asserts "the network is down", which
+    # is not what the fallback contract is about.
+    monkeypatch.setattr(translate, "_translate", lambda db, text, target: None)
+    monkeypatch.setattr(translate, "_llm_translation", lambda text: None)
 
     text = chinese_description(
         name="tool",
@@ -699,3 +713,37 @@ def test_avatar_fetch_validates_the_resolved_target_not_the_source():
     checked_at = src.index("_host_allowed(target)")
     assert resolved_at < checked_at
     assert "if not _host_allowed(url)" not in src
+
+
+def test_project_avatar_prefers_the_api_reported_url():
+    """The login path returns a blank placeholder for some accounts.
+
+    avatars.githubusercontent.com/<login> answers 200 with a generic image when
+    the account has no custom avatar, which renders as an empty square. The URL
+    from the API carries the numeric id and always resolves, so it wins.
+    """
+    from app.services.avatars import project_avatar
+
+    stored = "https://avatars.githubusercontent.com/u/12345?v=4"
+    url = project_avatar("someorg", stored)
+    assert url is not None
+    assert "u%2F12345" in url or "u/12345" in url or "12345" in url
+
+    # Without a stored URL the login path is still used.
+    fallback = project_avatar("someorg")
+    assert fallback is not None and "someorg" in fallback
+
+
+def test_github_normalisation_keeps_the_owner_avatar():
+    from app.services.ingestion.github import normalize_github
+
+    item = {
+        "full_name": "acme/widget",
+        "owner": {"avatar_url": "https://avatars.githubusercontent.com/u/9?v=4"},
+        "description": "a tool",
+        "topics": [],
+        "html_url": "https://github.com/acme/widget",
+        "id": 1,
+    }
+    data = normalize_github(item)
+    assert data["owner_avatar_url"] == "https://avatars.githubusercontent.com/u/9?v=4"

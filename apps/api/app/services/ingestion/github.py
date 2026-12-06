@@ -144,6 +144,7 @@ def _rest_item(item: dict[str, Any]) -> dict[str, Any]:
         "pushed_at": item.get("pushed_at"),
         "archived": item.get("archived", False),
         "html_url": item.get("html_url"),
+        "owner_avatar_url": (item.get("owner") or {}).get("avatar_url"),
         "id": str(item.get("id")),
         "delta": None,
         "window": "search",
@@ -161,6 +162,8 @@ def normalize_github(item: dict[str, Any]) -> dict[str, Any]:
         "full_name": full_name,
         "name": name,
         "owner": owner,
+        "owner_avatar_url": item.get("owner_avatar_url")
+        or (item.get("owner") or {}).get("avatar_url"),
         "description": description,
         "repository_url": item.get("html_url") or f"https://github.com/{full_name}",
         "homepage_url": item.get("homepage") or None,

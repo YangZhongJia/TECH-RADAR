@@ -305,6 +305,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="regenerate only rows written by a different model than the configured one",
     )
+    bav = sub.add_parser("backfill-owner-avatars", help="fill owner_avatar_url from the GitHub search API")
+    bav.add_argument("--limit", type=int, default=80)
     polish = sub.add_parser("polish-copy", help="rewrite project blurbs so they read at a glance (LLM)")
     polish.add_argument("--limit", type=int, default=60, help="how many projects this run")
     polish.add_argument("--force", action="store_true", help="redo rows already marked as polished")
@@ -473,6 +475,54 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "sitemap":
         print(json.dumps(write_sitemap(args.output), ensure_ascii=False))
+        return 0
+    if args.command == "backfill-owner-avatars":
+        import time
+
+        import httpx
+
+        from app.db.models import Project as ProjectModel
+
+        db = SessionLocal()
+        try:
+            rows = (
+                db.execute(
+                    select(ProjectModel)
+                    .where(ProjectModel.owner_avatar_url.is_(None))
+                    .order_by(ProjectModel.stars.desc().nullslast())
+                    .limit(args.limit)
+                )
+                .scalars()
+                .all()
+            )
+            filled = 0
+            # Search allows 10 requests a minute unauthenticated; the repo
+            # qualifier returns exactly one item, owner included.
+            for row in rows:
+                try:
+                    response = httpx.get(
+                        "https://api.github.com/search/repositories",
+                        params={"q": f"repo:{row.full_name}"},
+                        headers={
+                            "User-Agent": "TechRadarBot/0.3.1",
+                            "Accept": "application/vnd.github+json",
+                        },
+                        timeout=20.0,
+                    )
+                    if response.status_code == 200:
+                        items = response.json().get("items") or []
+                        if items:
+                            url = ((items[0].get("owner") or {}).get("avatar_url")) or None
+                            if url:
+                                row.owner_avatar_url = url
+                                filled += 1
+                except httpx.HTTPError:
+                    pass
+                time.sleep(6.5)
+            db.commit()
+        finally:
+            db.close()
+        print(json.dumps({"checked": len(rows), "filled": filled}, ensure_ascii=False))
         return 0
     if args.command == "polish-copy":
         from app.services.copy_polish import polish_projects

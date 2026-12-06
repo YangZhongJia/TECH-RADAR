@@ -100,6 +100,11 @@ class Project(Base, TimestampMixin):
     # When the polish run last rewrote the Chinese copy. Null means "not yet";
     # a re-run only touches those unless it is explicitly forced.
     copy_polished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    # The owner's real avatar, straight from the GitHub API payload. The
+    # login-based CDN path (avatars.githubusercontent.com/<login>) answers with a
+    # blank placeholder for accounts without a custom image, which looks like a
+    # broken icon; the API URL carries the numeric id and always resolves.
+    owner_avatar_url: Mapped[str | None] = mapped_column(Text)
     description_en: Mapped[str | None] = mapped_column(Text)
     one_liner_en: Mapped[str | None] = mapped_column(String(200))
     homepage_url: Mapped[str | None] = mapped_column(Text)

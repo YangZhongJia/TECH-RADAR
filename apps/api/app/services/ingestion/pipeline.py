@@ -145,6 +145,7 @@ def upsert_project(db: Session, source: DataSource, item: dict[str, Any], *, now
         project.forks = max(data["forks"], project.forks)
     if data["open_issues"] is not None:
         project.open_issues = data["open_issues"]
+    project.owner_avatar_url = data.get("owner_avatar_url") or project.owner_avatar_url
     project.description_original = data["description"] or project.description_original
     project.homepage_url = data["homepage_url"] or project.homepage_url
     project.primary_language = data["language"] or project.primary_language
