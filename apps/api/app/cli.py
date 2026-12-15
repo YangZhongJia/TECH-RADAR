@@ -15,6 +15,7 @@ from app.db.models import Category, DataSource, IntelligenceItem, Project, Proje
 from app.db.session import SessionLocal
 from app.services.jobs import SOURCE_META, build_daily_report, run_all_collections, run_collection
 from app.services.ranking import compute_rankings
+from app.services.testing_taxonomy import CATEGORY_NAMES, VERDICTS
 
 CATEGORY_SEED = [
     ("ai", "AI", "Artificial Intelligence", "AI 工具与平台", "cpu", 1),
@@ -280,6 +281,155 @@ def _llm_on() -> bool:
     return llm_available()
 
 
+TOOL_SEED_FIELDS = (
+    "name",
+    "vendor",
+    "website_url",
+    "repo_url",
+    "logo_url",
+    "category_key",
+    "summary_zh",
+    "summary_en",
+    "description_md_zh",
+    "description_md_en",
+    "pricing_model",
+    "price_note",
+    "deployment",
+    "features",
+    "pros",
+    "cons",
+    "best_for",
+    "not_for",
+    "editor_score",
+    "verdict",
+    "tested_at",
+    "last_verified_at",
+    "featured_rank",
+    "sponsor_label",
+    "seo_title",
+    "seo_description",
+)
+
+REVIEW_SEED_FIELDS = (
+    "title",
+    "dek",
+    "body_md",
+    "body_md_en",
+    "verdict",
+    "tested_at",
+    "test_env",
+    "author",
+    "cover_image_url",
+    "seo_title",
+    "seo_description",
+)
+
+
+def _seed_path(file: str) -> Path:
+    """Resolve the seed file from cwd, then from the repo root.
+
+    The documented invocation runs inside `apps/api`, while the file lives in
+    the root `docs/` tree -- both spellings should work.
+    """
+    path = Path(file)
+    if path.is_absolute() or path.exists():
+        return path
+    fallback = Path(__file__).resolve().parents[3] / path
+    return fallback if fallback.exists() else path
+
+
+def _seed_date(value):
+    if isinstance(value, str) and value:
+        try:
+            return date.fromisoformat(value[:10])
+        except ValueError:
+            return None
+    return value
+
+
+def seed_testing(file: str) -> dict:
+    """Upsert tools and reviews from JSON as drafts. Never publishes.
+
+    Seed content is placeholder by design: the operator verifies each row, fills
+    the editorial fields and publishes from the admin panel.
+    """
+    from app.db.models import TestingReview, TestingTool
+
+    path = _seed_path(file)
+    if not path.exists():
+        raise FileNotFoundError(f"seed file not found: {path}")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    tools = payload.get("tools") or []
+    reviews = payload.get("reviews") or []
+    skipped: list[str] = []
+    created_tools = updated_tools = created_reviews = updated_reviews = 0
+    db = SessionLocal()
+    try:
+        for entry in tools:
+            slug = (entry.get("slug") or "").strip()
+            if not slug or entry.get("category_key") not in CATEGORY_NAMES:
+                skipped.append(f"tool:{slug or '?'}")
+                continue
+            data = {key: entry[key] for key in TOOL_SEED_FIELDS if key in entry}
+            for field in ("tested_at", "last_verified_at"):
+                if field in data:
+                    data[field] = _seed_date(data[field])
+            row = db.execute(select(TestingTool).where(TestingTool.slug == slug)).scalar_one_or_none()
+            if row is None:
+                db.add(TestingTool(slug=slug, status="draft", **data))
+                created_tools += 1
+            else:
+                for key, value in data.items():
+                    setattr(row, key, value)
+                row.status = "draft"
+                updated_tools += 1
+        db.flush()
+
+        tool_ids = {
+            row.slug: row.id
+            for row in db.execute(select(TestingTool)).scalars().all()
+        }
+        for entry in reviews:
+            slug = (entry.get("slug") or "").strip()
+            tool_slug = entry.get("tool_slug")
+            raw_tool_id = entry.get("tool_id")
+            if raw_tool_id:
+                from uuid import UUID
+
+                try:
+                    raw_tool_id = UUID(str(raw_tool_id))
+                except ValueError:
+                    raw_tool_id = None
+            tool_id = tool_ids.get(tool_slug) if tool_slug else raw_tool_id
+            verdict = entry.get("verdict", "reference")
+            if not slug or not entry.get("title") or (tool_slug and tool_id is None) or verdict not in VERDICTS:
+                skipped.append(f"review:{slug or '?'}")
+                continue
+            data = {key: entry[key] for key in REVIEW_SEED_FIELDS if key in entry}
+            if "tested_at" in data:
+                data["tested_at"] = _seed_date(data["tested_at"])
+            row = db.execute(select(TestingReview).where(TestingReview.slug == slug)).scalar_one_or_none()
+            if row is None:
+                db.add(TestingReview(slug=slug, tool_id=tool_id, status="draft", **data))
+                created_reviews += 1
+            else:
+                for key, value in data.items():
+                    setattr(row, key, value)
+                row.tool_id = tool_id
+                row.status = "draft"
+                updated_reviews += 1
+        db.commit()
+    finally:
+        db.close()
+    return {
+        "tools_created": created_tools,
+        "tools_updated": updated_tools,
+        "reviews_created": created_reviews,
+        "reviews_updated": updated_reviews,
+        "skipped": skipped,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     configure_logging()
     parser = argparse.ArgumentParser(prog="techradar")
@@ -307,6 +457,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     bav = sub.add_parser("backfill-owner-avatars", help="fill owner_avatar_url from the GitHub search API")
     bav.add_argument("--limit", type=int, default=80)
+    intel = sub.add_parser("polish-intel", help="rewrite intelligence headlines/summaries in zh + en (LLM)")
+    intel.add_argument("--limit", type=int, default=0, help="0 = every queued item")
+    intel.add_argument("--concurrency", type=int, default=6)
+    intel.add_argument("--stale", action="store_true", help="only rows that never got an English summary")
     polish = sub.add_parser("polish-copy", help="rewrite project blurbs so they read at a glance (LLM)")
     polish.add_argument("--limit", type=int, default=60, help="how many projects this run")
     polish.add_argument("--force", action="store_true", help="redo rows already marked as polished")
@@ -323,6 +477,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("bootstrap", help="init-db + seed + collect all + rank + report")
     sitemap = sub.add_parser("sitemap", help="write sitemap.xml for published entities")
     sitemap.add_argument("--output", default="../web/public/sitemap.xml")
+    seed_testing_cmd = sub.add_parser("seed-testing", help="upsert testing tools and reviews as drafts")
+    seed_testing_cmd.add_argument("--file", default="docs/seed/testing_tools.json")
 
     args = parser.parse_args(argv)
 
@@ -476,6 +632,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "sitemap":
         print(json.dumps(write_sitemap(args.output), ensure_ascii=False))
         return 0
+    if args.command == "seed-testing":
+        print(json.dumps(seed_testing(args.file), ensure_ascii=False))
+        return 0
     if args.command == "backfill-owner-avatars":
         import time
 
@@ -523,6 +682,11 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             db.close()
         print(json.dumps({"checked": len(rows), "filled": filled}, ensure_ascii=False))
+        return 0
+    if args.command == "polish-intel":
+        from app.services.intel_copy import polish_intel
+
+        print(json.dumps(polish_intel(limit=args.limit, concurrency=args.concurrency, stale_only=args.stale), ensure_ascii=False))
         return 0
     if args.command == "polish-copy":
         from app.services.copy_polish import polish_projects

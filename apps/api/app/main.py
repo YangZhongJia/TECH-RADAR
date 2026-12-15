@@ -8,7 +8,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api import admin as admin_api
+from app.api import admin_growth as admin_growth_api
+from app.api import admin_testing as admin_testing_api
+from app.api import analytics as analytics_api
 from app.api import public as public_api
+from app.api import seo as seo_api
+from app.api import subscriptions as subscriptions_api
+from app.api import testing as testing_api
 from app.core.config import settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
@@ -45,11 +51,33 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
-    allow_headers=["Content-Type", "X-CSRF-Token", "X-Request-ID"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    # X-Subscription-Token carries the newsletter token on GETs; without it the
+    # browser blocks the preflight and the confirm page cannot read its state.
+    allow_headers=["Content-Type", "X-CSRF-Token", "X-Request-ID", "X-Subscription-Token"],
 )
 app.add_middleware(RateLimitMiddleware)
 install_error_handlers(app)
+
+
+@app.middleware("http")
+async def strip_nul_bytes(request: Request, call_next):
+    """Drop NUL bytes from the query string and path before anything hits the database.
+
+    PostgreSQL text cannot hold 0x00, and searched endpoints pass `q` straight
+    into ILIKE while detail routes pass the slug into an equality test, so both
+    `?q=%00` and `/api/v1/projects/%00` used to answer 500. Removing the byte
+    keeps the request usable instead of crashing the page.
+    """
+    raw = request.scope.get("query_string", b"")
+    if b"\x00" in raw or b"%00" in raw:
+        request.scope["query_string"] = raw.replace(b"\x00", b"").replace(b"%00", b"")
+    path = request.scope.get("path", "")
+    if "\x00" in path:
+        cleaned = path.replace("\x00", "")
+        request.scope["path"] = cleaned
+        request.scope["raw_path"] = cleaned.encode("utf-8")
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -82,7 +110,14 @@ async def disable_api_caching(request: Request, call_next):
     return response
 
 app.include_router(public_api.router, prefix=settings.api_prefix, tags=["public"])
+app.include_router(testing_api.router, prefix=f"{settings.api_prefix}/testing", tags=["testing"])
 app.include_router(admin_api.router, prefix=f"{settings.api_prefix}/admin", tags=["admin"])
+app.include_router(admin_testing_api.router, prefix=f"{settings.api_prefix}/admin/testing", tags=["admin-testing"])
+app.include_router(subscriptions_api.router, prefix=f"{settings.api_prefix}/subscriptions", tags=["subscriptions"])
+app.include_router(analytics_api.router, prefix=settings.api_prefix, tags=["analytics"])
+app.include_router(admin_growth_api.router, prefix=f"{settings.api_prefix}/admin", tags=["admin-growth"])
+# Crawlers expect the sitemap at the root, so this one carries no prefix.
+app.include_router(seo_api.router, tags=["seo"])
 
 
 @app.get("/health", tags=["system"])

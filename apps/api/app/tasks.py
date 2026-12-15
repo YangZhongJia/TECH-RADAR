@@ -41,6 +41,13 @@ celery_app.conf.update(
     task_soft_time_limit=600,
     task_time_limit=900,
     broker_connection_retry_on_startup=True,
+    # A publish is not worth waiting on: if the broker is unreachable the API
+    # should answer and log, not hold the request open.
+    broker_transport_options={
+        "socket_connect_timeout": 2,
+        "socket_timeout": 2,
+        "max_retries": 0,
+    },
     beat_schedule={
         # DATA_SOURCES.md §8 cadence; each source fails in isolation.
         "collect-hackernews": {"task": "techradar.collect", "schedule": crontab(minute="*/30"), "args": ("hackernews",)},
@@ -216,3 +223,88 @@ def backfill_model_copy() -> dict:
 @celery_app.task(name="techradar.heartbeat")
 def heartbeat() -> dict:
     return {"at": datetime.now(UTC).isoformat(), "app": settings.app_name}
+
+
+# --- subscriptions and campaigns -------------------------------------------
+#
+# Every task takes an id, not an address or a token: a broker message must not
+# carry PII, and the confirmation token is minted here for the same reason. The
+# worker is the only place that holds a raw token, and only long enough to put
+# it in the message it is about to send.
+
+
+@celery_app.task(name="techradar.send_confirmation_email", bind=True, max_retries=3, default_retry_delay=60)
+def send_confirmation_email(self, subscriber_id: str) -> dict:  # noqa: ANN001
+    from app.services import subscriptions
+    from app.services.email import send_email
+
+    db = SessionLocal()
+    try:
+        subscriber = subscriptions.get_subscriber(db, subscriber_id)
+        if subscriber is None or subscriber.status != "pending" or not subscriber.email:
+            return {"status": "skipped"}
+        # Rotating here is deliberate: a retry invalidates the previous email's
+        # link, so the inbox always holds exactly one working confirmation URL.
+        subject, html, text = subscriptions.build_confirmation_email(db, subscriber)
+        send_email(to=subscriber.email, subject=subject, html=html, text=text)
+        subscriptions.record_event(db, subscriber, "email_sent", payload={"kind": "confirmation"})
+        return {"status": "sent"}
+    except Exception as exc:  # noqa: BLE001 - retried with exponential backoff
+        # No traceback here: some SMTP errors quote the recipient, and this log
+        # feeds a plain-text aggregator.
+        logger.warning(
+            "confirmation email failed",
+            extra={"task_id": subscriber_id, "error_code": type(exc).__name__},
+        )
+        raise self.retry(
+            exc=RuntimeError("confirmation email send failed"), countdown=60 * (2 ** self.request.retries)
+        ) from exc
+    finally:
+        db.close()
+
+
+@celery_app.task(name="techradar.send_welcome_email", bind=True, max_retries=3, default_retry_delay=60)
+def send_welcome_email(self, subscriber_id: str) -> dict:  # noqa: ANN001
+    from app.services import subscriptions
+    from app.services.email import send_email
+
+    db = SessionLocal()
+    try:
+        subscriber = subscriptions.get_subscriber(db, subscriber_id)
+        if subscriber is None or subscriber.status != "confirmed" or not subscriber.email:
+            return {"status": "skipped"}
+        subject, html, text, headers = subscriptions.build_welcome_email(db, subscriber)
+        send_email(to=subscriber.email, subject=subject, html=html, text=text, headers=headers)
+        subscriptions.record_event(db, subscriber, "email_sent", payload={"kind": "welcome"})
+        return {"status": "sent"}
+    except Exception as exc:  # noqa: BLE001 - retried with exponential backoff
+        logger.warning(
+            "welcome email failed",
+            extra={"task_id": subscriber_id, "error_code": type(exc).__name__},
+        )
+        raise self.retry(
+            exc=RuntimeError("welcome email send failed"), countdown=60 * (2 ** self.request.retries)
+        ) from exc
+    finally:
+        db.close()
+
+
+@celery_app.task(name="techradar.send_campaign", bind=True, max_retries=3, default_retry_delay=120)
+def send_campaign(self, campaign_id: str) -> dict:  # noqa: ANN001
+    from app.services import campaigns
+
+    db = SessionLocal()
+    try:
+        # The service commits per batch, so a crash resumes from the pending rows
+        # and never resends a delivery already marked `sent`.
+        return campaigns.send_campaign(db, campaign_id)
+    except Exception as exc:  # noqa: BLE001 - retried with exponential backoff
+        logger.warning(
+            "campaign send failed",
+            extra={"task_id": campaign_id, "error_code": type(exc).__name__},
+        )
+        raise self.retry(
+            exc=RuntimeError("campaign send failed"), countdown=120 * (2 ** self.request.retries)
+        ) from exc
+    finally:
+        db.close()

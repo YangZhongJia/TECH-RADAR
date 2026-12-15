@@ -127,6 +127,10 @@ services:
   web:
     build:
       context: ./apps/web
+      args:
+        # Prerendered pages need an absolute canonical/og:url; there is no
+        # browser origin at render time.
+        VITE_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://www.chidan365.cn}
     ports:
       # Set WEB_PORT=8080 if something else already owns :80 on the host.
       - "${WEB_PORT:-80}:80"
@@ -144,10 +148,31 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Runs only with `--profile prerender`; writes rendered HTML into webdist.
+  prerender:
+    build:
+      context: ./apps/web
+      dockerfile: prerender.Dockerfile
+      args:
+        VITE_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://www.chidan365.cn}
+    environment:
+      PRERENDER_BASE_URL: http://web
+      PRERENDER_LIMIT: "100"
+      TRUSTED_HOSTS: ${TRUSTED_HOSTS:-}
+    volumes:
+      - webdist:/html
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+    profiles: ["prerender"]
+
 volumes:
   pgdata:
   redisdata:
   avatarcache:
+  webdist:
 
 networks:
   proxy:

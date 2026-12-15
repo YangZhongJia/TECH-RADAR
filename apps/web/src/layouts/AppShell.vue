@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import BackToTop from '@/components/BackToTop.vue'
 import SearchDialog from '@/components/SearchDialog.vue'
@@ -15,19 +15,27 @@ const searchOpen = ref(false)
 const theme = ref<Theme>('dark')
 const scrolled = useScrolled(24)
 
+// Primary row = the channel plus the live data boards. The rest stays one
+// click away in 更多; nothing is deleted and every route keeps working.
 const nav = [
-  { to: '/', label: 'nav.home', fallback: '首页', icon: 'home' },
-  { to: '/daily', label: 'nav.daily', fallback: '每日情报', icon: 'newspaper' },
+  { to: '/testing', label: 'nav.testing', fallback: '测试 AI', icon: 'flask' },
+  { to: '/testing/tools', label: 'nav.tools', fallback: '工具库', icon: 'book' },
+  { to: '/testing/reviews', label: 'nav.reviews', fallback: '实测', icon: 'review' },
   { to: '/rankings', label: 'nav.rankings', fallback: '排行榜', icon: 'trophy' },
-  { to: '/topics', label: 'nav.topics', fallback: '主题榜', icon: 'grid' },
-  { to: '/projects', label: 'nav.projects', fallback: 'GitHub 项目', icon: 'github' },
   { to: '/agents', label: 'nav.agents', fallback: 'AI Agent', icon: 'bot' },
   { to: '/models', label: 'nav.models', fallback: '大模型', icon: 'chip' },
-  { to: '/token-plans', label: 'nav.tokenPlans', fallback: 'Token 价格榜', icon: 'coins' },
-  { to: '/projects?category=developer_tools', label: 'nav.devTest', fallback: '开发与测试', icon: 'wrench', match: 'developer_tools' },
-  { to: '/projects?category=product_design', label: 'nav.productDesign', fallback: '产品设计', icon: 'pen', match: 'product_design' },
+]
+
+const secondaryNav = [
+  { to: '/', label: 'nav.home', fallback: '首页', icon: 'home' },
+  { to: '/daily', label: 'nav.daily', fallback: '每日情报', icon: 'newspaper' },
+  { to: '/projects', label: 'nav.projects', fallback: 'GitHub 项目', icon: 'github' },
+  { to: '/topics', label: 'nav.topics', fallback: '主题榜', icon: 'grid' },
   { to: '/compare', label: 'nav.compare', fallback: '项目对比', icon: 'columns' },
   { to: '/submit', label: 'nav.submit', fallback: '提交项目', icon: 'plus' },
+  { to: '/token-plans', label: 'nav.tokenPlans', fallback: 'Token 套餐榜', icon: 'coins' },
+  { to: '/projects?category=developer_tools', label: 'nav.devTest', fallback: '开发与测试', icon: 'wrench', match: 'developer_tools' },
+  { to: '/projects?category=product_design', label: 'nav.productDesign', fallback: '产品设计', icon: 'pen', match: 'product_design' },
 ]
 
 const activeLocale = computed(() => localeSignal.value)
@@ -58,6 +66,10 @@ function onKey(event: KeyboardEvent) {
     event.preventDefault()
     searchOpen.value = true
   }
+  if (event.key === 'Escape') {
+    moreOpen.value = false
+    navOpen.value = false
+  }
 }
 
 function toggleTheme() {
@@ -76,16 +88,27 @@ const navRef = ref<HTMLElement | null>(null)
 // element so the CSS animation replays; re-adding a class would need a forced
 // reflow to restart it.
 const ruleSweep = ref(0)
+// 更多 menu: PRD 3.2 keeps Token 套餐榜 / 开发与测试 / 产品设计 off the primary
+// row. It closes on navigation, on an outside click and on Escape.
+const moreOpen = ref(false)
+
+function onOutsideClick(event: MouseEvent) {
+  if (moreOpen.value && !(event.target as Element | null)?.closest('.nav-more')) moreOpen.value = false
+}
+
 watch(
   () => route.fullPath,
   () => {
     ruleSweep.value += 1
+    moreOpen.value = false
+    navOpen.value = false
   },
   { immediate: true },
 )
 
 onMounted(() => {
   window.addEventListener('keydown', onKey)
+  document.addEventListener('click', onOutsideClick)
   const nav = navRef.value
   if (nav) {
     const sync = () =>
@@ -94,6 +117,11 @@ onMounted(() => {
     new ResizeObserver(sync).observe(nav)
   }
   theme.value = readTheme()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  document.removeEventListener('click', onOutsideClick)
 })
 </script>
 
@@ -123,6 +151,9 @@ onMounted(() => {
         >
           <span class="nav-icon" aria-hidden="true">
             <svg v-if="item.icon === 'home'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M5.5 9.5V21h13V9.5" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'flask'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6M10 3v6.2L5.4 18a2 2 0 0 0 1.8 3h9.6a2 2 0 0 0 1.8-3L14 9.2V3" stroke-linecap="round" stroke-linejoin="round" /><path d="M7.4 15.2h9.2" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'book'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5V5.5Z" stroke-linejoin="round" /><path d="M4 18a2 2 0 0 1 2-2h14" stroke-linecap="round" /></svg>
+            <svg v-else-if="item.icon === 'review'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 11.5h5" stroke-linecap="round" /><path d="m8.6 16.4 1.4 1.4 2.8-2.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
             <svg v-else-if="item.icon === 'newspaper'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="14" height="15" rx="2" /><path d="M17 9h4v9a2 2 0 0 1-2 2h-2" /><path d="M6.5 9h7M6.5 12.5h7M6.5 16h4" stroke-linecap="round" /></svg>
             <svg v-else-if="item.icon === 'trophy'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z" /><path d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3" stroke-linecap="round" /><path d="M12 13v4M9 20h6" stroke-linecap="round" /></svg>
             <svg v-else-if="item.icon === 'github'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 19c-4 1.2-4-2-5.5-2.5M15 21v-3.3a3 3 0 0 0-.8-2.3c2.6-.3 5.3-1.3 5.3-5.9a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.3 2.8 5.3 3.1 5.3 3.1a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 3.9 9.5c0 4.5 2.7 5.6 5.3 5.9a3 3 0 0 0-.8 2.3V21" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -139,6 +170,34 @@ onMounted(() => {
           {{ t(item.label) === item.label ? item.fallback : t(item.label) }}
         </RouterLink>
       </nav>
+
+      <div class="nav-more">
+        <button
+          class="nav-link nav-more-trigger"
+          type="button"
+          aria-haspopup="true"
+          :aria-expanded="moreOpen"
+          @click.stop="moreOpen = !moreOpen"
+        >
+          {{ t('shell.more') }}
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <div v-if="moreOpen" class="nav-more-panel" role="menu">
+          <RouterLink
+            v-for="item in secondaryNav"
+            :key="item.to"
+            :to="item.to"
+            class="nav-more-link"
+            :class="{ 'is-active': isActive(item) }"
+            role="menuitem"
+            @click="moreOpen = false"
+          >
+            {{ t(item.label) === item.label ? item.fallback : t(item.label) }}
+          </RouterLink>
+        </div>
+      </div>
 
       <div class="sidebar-foot">
         <p>{{ t('shell.sideSources') }}</p>
@@ -334,5 +393,57 @@ onMounted(() => {
     animation: none;
     opacity: 0;
   }
+}
+
+/* ---------- 更多 (secondary entries) ---------- */
+
+.nav-more {
+  position: relative;
+  flex: none;
+}
+
+.nav-more-trigger {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nav-more-trigger svg {
+  opacity: 0.7;
+  transition: transform 180ms ease;
+}
+
+.nav-more-trigger[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.nav-more-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  display: grid;
+  gap: 2px;
+  min-width: 168px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.nav-more-link {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.nav-more-link:hover,
+.nav-more-link.is-active {
+  color: var(--fg);
+  background: var(--accent-soft);
 }
 </style>

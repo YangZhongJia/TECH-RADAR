@@ -424,9 +424,11 @@ def sync_project_copy(project, analysis, db: Session | None = None) -> None:
     from app.services.translate import to_english
 
     project.description_zh = analysis.summary
-    project.one_liner_zh = analysis.one_liner or (project.description_original or "")[:140]
+    # Both one-liner columns are String(200): a model or a translator returning a
+    # paragraph used to abort the whole approve transaction on commit.
+    project.one_liner_zh = (analysis.one_liner or (project.description_original or "")[:140])[:200]
     project.description_en = to_english(db, analysis.summary) or None
-    project.one_liner_en = to_english(db, project.one_liner_zh) or None
+    project.one_liner_en = (to_english(db, project.one_liner_zh) or "")[:200] or None
 
 
 def english_description(

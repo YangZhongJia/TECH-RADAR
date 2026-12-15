@@ -576,3 +576,334 @@ export interface AdminDashboardData {
     last_run_at: string | null
   }
 }
+
+/* ---------- testing channel (/testing) ---------- */
+
+export type TestingPricingModel = 'open_source' | 'free' | 'freemium' | 'paid' | 'enterprise' | 'unknown'
+export type TestingDeployment = 'saas' | 'self_hosted' | 'hybrid' | 'unknown'
+export type TestingVerdict = 'worth_trying' | 'watch' | 'avoid' | 'reference'
+
+export interface ToolCardData {
+  slug: string
+  name: string
+  vendor: string | null
+  category_key: string
+  category_name: string
+  summary_zh: string
+  pricing_model: TestingPricingModel
+  price_note: string | null
+  deployment: TestingDeployment
+  verdict: TestingVerdict
+  editor_score: number | null
+  logo_url: string | null
+  featured_rank: number | null
+  last_verified_at: string | null
+}
+
+export interface ReviewCardData {
+  slug: string
+  title: string
+  dek: string | null
+  verdict: TestingVerdict
+  tested_at: string | null
+  author: string
+  tool_name: string | null
+  cover_image_url: string | null
+  published_at: string | null
+}
+
+export interface TestingCategoryCount {
+  key: string
+  name: string
+  description: string | null
+  count: number
+}
+
+export interface TestingOverviewData {
+  total_tools: number
+  total_reviews: number
+  last_verified_at: string | null
+  featured: ToolCardData[]
+  categories: TestingCategoryCount[]
+  latest_reviews: ReviewCardData[]
+  daily_items: IntelligenceCardData[]
+  subscribe: { weekly_issue: string; subscriber_count: number }
+}
+
+export interface ToolFeature {
+  title: string
+  body: string
+}
+
+export interface ToolSeo {
+  title: string
+  description: string
+}
+
+export interface ToolDetailData extends ToolCardData {
+  description_md_zh: string
+  summary_en: string | null
+  features: ToolFeature[]
+  pros: string[]
+  cons: string[]
+  best_for: string[]
+  not_for: string[]
+  tested_at: string | null
+  website_url: string
+  repo_url: string | null
+  sponsor_label: string | null
+  project: ProjectCardData | null
+  reviews: ReviewCardData[]
+  seo: ToolSeo
+}
+
+/** The tool box carried by a review: the card fields plus its two audience lists. */
+export interface ReviewToolData extends ToolCardData {
+  best_for?: string[]
+  not_for?: string[]
+}
+
+export interface TestingReviewDetailData extends ReviewCardData {
+  body_md: string
+  test_env: Record<string, string>
+  tool: ReviewToolData | null
+  related: ReviewCardData[]
+  seo: ToolSeo
+}
+
+export interface TestingToolsQuery {
+  q?: string
+  category?: string
+  pricing?: string
+  deployment?: string
+  verdict?: string
+  sort?: string
+  page?: number
+  page_size?: number
+}
+
+/* ---------- admin: testing channel, subscribers, campaigns, funnel, SEO ---------- */
+
+export type TestingToolStatus = 'draft' | 'published' | 'archived'
+export type TestingReviewStatus = 'draft' | 'published' | 'archived'
+export type SubscriberStatus = 'pending' | 'confirmed' | 'unsubscribed' | 'bounced' | 'deleted'
+export type CampaignStatus = 'draft' | 'queued' | 'sending' | 'sent' | 'failed'
+
+export interface ToolAdminData {
+  id: string
+  slug: string
+  name: string
+  vendor: string | null
+  website_url: string
+  repo_url: string | null
+  project_id: string | null
+  logo_url: string | null
+  category_key: string
+  category_name: string
+  summary_zh: string
+  summary_en: string | null
+  description_md_zh: string
+  description_md_en: string | null
+  pricing_model: TestingPricingModel
+  price_note: string | null
+  deployment: TestingDeployment
+  features: ToolFeature[]
+  pros: string[]
+  cons: string[]
+  best_for: string[]
+  not_for: string[]
+  editor_score: number | null
+  verdict: TestingVerdict
+  tested_at: string | null
+  last_verified_at: string | null
+  status: TestingToolStatus
+  featured_rank: number | null
+  sponsor_label: string | null
+  seo_title: string | null
+  seo_description: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ReviewAdminData {
+  id: string
+  slug: string
+  tool_id: string | null
+  tool_name: string | null
+  title: string
+  dek: string | null
+  body_md: string
+  body_md_en: string | null
+  verdict: TestingVerdict
+  tested_at: string | null
+  test_env: Record<string, unknown>
+  author: string
+  cover_image_url: string | null
+  status: TestingReviewStatus
+  published_at: string | null
+  seo_title: string | null
+  seo_description: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface SubscriberRowData {
+  id: string
+  email_masked: string
+  status: SubscriberStatus
+  frequency: string
+  interests: string[]
+  source: string | null
+  utm_source: string | null
+  utm_medium: string | null
+  utm_campaign: string | null
+  created_at: string
+  confirmed_at: string | null
+  last_sent_at: string | null
+}
+
+export interface SubscriberStatsData {
+  total: number
+  confirmed: number
+  pending: number
+  unsubscribed: number
+  bounced: number
+  deleted: number
+  new_7d: number
+  confirm_rate: number
+}
+
+export interface CampaignSegmentData {
+  status: string[]
+  interests: string[]
+  source: string | null
+}
+
+export interface CampaignData {
+  id: string
+  subject: string
+  preheader: string | null
+  body_md: string
+  segment: CampaignSegmentData
+  status: CampaignStatus
+  scheduled_at: string | null
+  sent_at: string | null
+  created_by: string | null
+  total_recipients: number
+  sent_count: number
+  failed_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface CampaignDeliveryData {
+  id: number
+  subscriber_id: string
+  status: string
+  error: string | null
+  sent_at: string | null
+}
+
+export interface CampaignDetailData extends CampaignData {
+  recent_failures: CampaignDeliveryData[]
+}
+
+export interface FunnelRatesData {
+  visit_to_submit: number
+  submit_to_confirm: number
+  confirm_to_unsub: number
+}
+
+export interface FunnelSourceData {
+  source: string
+  visits: number
+  submits: number
+  confirms: number
+  confirm_rate: number
+}
+
+export interface FunnelData {
+  range_days: number
+  visits: number
+  subscribe_views: number
+  submits: number
+  confirms: number
+  unsubscribes: number
+  rates: FunnelRatesData
+  sources: FunnelSourceData[]
+}
+
+export interface SeoHealthData {
+  tools_published: number
+  reviews_published: number
+  tools_missing_seo_title: number
+  tools_missing_seo_description: number
+  tools_missing_description: number
+  tools_never_verified: number
+  reviews_missing_seo_title: number
+  reviews_missing_seo_description: number
+  reviews_missing_body: number
+  sitemap_urls: Record<string, number>
+}
+
+export type AdminToolsQuery = {
+  status?: string
+  q?: string
+  category?: string
+  pricing?: string[]
+  deployment?: string[]
+  verdict?: string[]
+  page?: number
+  page_size?: number
+}
+
+export type AdminReviewsQuery = {
+  status?: string
+  verdict?: string
+  q?: string
+  page?: number
+  page_size?: number
+}
+
+export type AdminSubscribersQuery = {
+  status?: string
+  source?: string
+  frequency?: string
+  q?: string
+  days?: number
+  page?: number
+  page_size?: number
+}
+
+export type AdminCampaignsQuery = {
+  status?: string
+  page?: number
+  page_size?: number
+}
+
+export interface SubscribePayload {
+  email: string
+  frequency: string
+  interests: string[]
+  consent: boolean
+  source?: string
+  utm?: Record<string, string>
+  referrer?: string | null
+}
+
+export interface SubscriptionStatusData {
+  status: string
+  email_masked: string
+  frequency: string
+}
+
+export interface SubscriptionPreferencesData {
+  status: string
+  frequency: string
+  interests: string[]
+}
+
+export interface SubscriptionConfirmData {
+  status: string
+  frequency: string
+}

@@ -139,6 +139,36 @@ docker compose logs -f --tail=100 web
 定时任务（Celery beat，UTC）：HN 每 30 分钟、GitHub 每 3 小时、HF 每 6 小时、
 arXiv 每天 02:30、SWE-bench 每天 04:45、榜单每 6 小时、日报草稿每天 22:30（北京时间 06:30）。
 
+## 测试 AI 频道（/testing）
+
+新增依赖与开关都在 `.env` 里，首次上线必须补三项：
+
+```bash
+EMAIL_PROVIDER=smtp          # console 只打日志，生产必须 smtp
+PII_HASH_SECRET=<32+ chars>  # 必须独立于 SECRET_KEY，且保持不变
+PUBLIC_BASE_URL=https://www.chidan365.cn
+```
+
+部署顺序：
+
+```bash
+docker compose run --rm api python -m alembic upgrade head
+docker compose up -d api worker beat web
+# 预渲染（生成真实 title/canonical/OG 的静态 HTML）
+docker compose --profile prerender run --rm prerender
+curl -s https://www.chidan365.cn/sitemap.xml | grep -c '/testing/'
+```
+
+注意：
+
+- `sitemap.xml` 由 API 运行时生成，`apps/web/public/sitemap.xml` 已删除，不要
+  再 `cli sitemap --output` 生成静态文件（旧文件曾指向 localhost）。
+- nginx 用 exact location 把 `/sitemap.xml` 反代到 api；`location /` 关闭了 HTML
+  缓存，带 hash 的静态资源仍是 7 天。
+- 预渲染只覆盖 `/`、`/testing*`、`/subscribe*`；其余页面继续走 SPA 回退，属正常。
+- 邮件发送前先 `POST /admin/campaigns/{id}/test` 发到管理员邮箱，确认 SPF/DKIM/
+  DMARC 通过再正式发送。
+
 ## 磁盘维护
 
 一台 50G 的机器跑满过两次，两次都把 Postgres 拖到无法启动（`No space left on

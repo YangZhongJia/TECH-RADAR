@@ -19,17 +19,45 @@ function toggleTheme() {
   applyTheme(theme.value)
 }
 
-const nav = [
-  { to: '/admin', labelKey: 'admin.navOverview', descKey: 'admin.navOverviewDesc' },
-  { to: '/admin/review', labelKey: 'admin.navReview', descKey: 'admin.navReviewDesc' },
-  { to: '/admin/items', labelKey: 'admin.navItems', descKey: 'admin.navItemsDesc' },
-  { to: '/admin/sources', labelKey: 'admin.navSources', descKey: 'admin.navSourcesDesc' },
-  { to: '/admin/tasks', labelKey: 'admin.navTasks', descKey: 'admin.navTasksDesc' },
-  { to: '/admin/dashboard', labelKey: 'admin.navDashboard', descKey: 'admin.navDashboardDesc' },
-  { to: '/admin/analytics', labelKey: 'admin.navAnalytics', descKey: 'admin.navAnalyticsDesc' },
-  { to: '/admin/feedback', labelKey: 'admin.navFeedback', descKey: 'admin.navFeedbackDesc' },
-  { to: '/admin/reports', labelKey: 'admin.navReports', descKey: 'admin.navReportsDesc' },
+const navGroups = [
+  {
+    labelKey: 'admin.groupContent',
+    items: [
+      { to: '/admin/testing/tools', labelKey: 'admin.navTestingTools', descKey: 'admin.navTestingToolsDesc' },
+      { to: '/admin/testing/reviews', labelKey: 'admin.navTestingReviews', descKey: 'admin.navTestingReviewsDesc' },
+      { to: '/admin/reports', labelKey: 'admin.navReports', descKey: 'admin.navReportsDesc' },
+      { to: '/admin/review', labelKey: 'admin.navReview', descKey: 'admin.navReviewDesc' },
+      { to: '/admin/items', labelKey: 'admin.navItems', descKey: 'admin.navItemsDesc' },
+    ],
+  },
+  {
+    labelKey: 'admin.groupGrowth',
+    items: [
+      { to: '/admin/subscribers', labelKey: 'admin.navSubscribers', descKey: 'admin.navSubscribersDesc' },
+      { to: '/admin/campaigns', labelKey: 'admin.navCampaigns', descKey: 'admin.navCampaignsDesc' },
+      { to: '/admin/funnel', labelKey: 'admin.navFunnel', descKey: 'admin.navFunnelDesc' },
+    ],
+  },
+  {
+    labelKey: 'admin.groupOps',
+    items: [
+      { to: '/admin', labelKey: 'admin.navOverview', descKey: 'admin.navOverviewDesc' },
+      { to: '/admin/sources', labelKey: 'admin.navSources', descKey: 'admin.navSourcesDesc' },
+      { to: '/admin/tasks', labelKey: 'admin.navTasks', descKey: 'admin.navTasksDesc' },
+      { to: '/admin/feedback', labelKey: 'admin.navFeedback', descKey: 'admin.navFeedbackDesc' },
+    ],
+  },
+  {
+    labelKey: 'admin.groupSystem',
+    items: [
+      { to: '/admin/analytics', labelKey: 'admin.navAnalytics', descKey: 'admin.navAnalyticsDesc' },
+      { to: '/admin/seo', labelKey: 'admin.navSeo', descKey: 'admin.navSeoDesc' },
+      { to: '/admin/dashboard', labelKey: 'admin.navDashboard', descKey: 'admin.navDashboardDesc' },
+    ],
+  },
 ]
+
+const nav = navGroups.flatMap((group) => group.items)
 
 const current = computed(() => nav.find((item) => item.to === route.path) ?? nav[0])
 
@@ -74,21 +102,23 @@ async function logout() {
         <span class="brand-name">TECH RADAR<span>{{ t('admin.console') }}</span></span>
       </RouterLink>
 
-      <div class="nav-group-label">{{ t('admin.groupOps') }}</div>
       <nav>
-        <RouterLink
-          v-for="(item, index) in nav"
-          :key="item.to"
-          :to="item.to"
-          class="nav-link"
-          active-class="is-active"
-          :class="{ 'router-link-active': route.path === item.to }"
-          @click="navOpen = false"
-        >
-          <span class="nav-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
-          {{ t(item.labelKey) }}
-          <span v-if="item.to === '/admin/review' && me" class="nav-badge">{{ t('admin.navBadgeReview') }}</span>
-        </RouterLink>
+        <template v-for="group in navGroups" :key="group.labelKey">
+          <span class="nav-group">{{ t(group.labelKey) }}</span>
+          <RouterLink
+            v-for="item in group.items"
+            :key="item.to"
+            :to="item.to"
+            class="nav-link"
+            active-class="is-active"
+            :class="{ 'router-link-active': route.path === item.to }"
+            @click="navOpen = false"
+          >
+            <span class="nav-index" aria-hidden="true">{{ String(nav.indexOf(item) + 1).padStart(2, '0') }}</span>
+            {{ t(item.labelKey) }}
+            <span v-if="item.to === '/admin/review' && me" class="nav-badge">{{ t('admin.navBadgeReview') }}</span>
+          </RouterLink>
+        </template>
       </nav>
 
       <div class="sidebar-foot">
@@ -138,6 +168,23 @@ async function logout() {
 </template>
 
 <style scoped>
+.nav-group {
+  flex: none;
+  margin-left: 4px;
+  padding: 0 4px 0 10px;
+  border-left: 1px solid var(--border);
+  color: var(--muted-dim);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.nav-group:first-child {
+  margin-left: 0;
+  border-left: 0;
+  padding-left: 2px;
+}
+
 .nav-index {
   width: 20px;
   font-family: var(--font-mono);

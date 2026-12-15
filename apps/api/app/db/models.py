@@ -697,3 +697,191 @@ class SiteLike(Base):
     # Reserved for the day accounts arrive: a real user id outranks the cookie.
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class TestingTool(Base, TimestampMixin):
+    """An AI testing tool the channel has actually looked at.
+
+    Kept separate from `projects`: most of these are commercial SaaS with no
+    GitHub stars, and a tool carries price, deployment and a verdict that a
+    project row has nowhere to put. An optional `project_id` links the open
+    source ones so the two views stay consistent.
+    """
+
+    __tablename__ = "testing_tools"
+    __table_args__ = (
+        Index("ix_testing_tools_status_category", "status", "category_key"),
+        Index("ix_testing_tools_featured", "featured_rank"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    slug: Mapped[str] = mapped_column(String(180), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    vendor: Mapped[str | None] = mapped_column(String(160))
+    website_url: Mapped[str] = mapped_column(Text, nullable=False)
+    repo_url: Mapped[str | None] = mapped_column(Text)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"))
+    logo_url: Mapped[str | None] = mapped_column(Text)
+
+    category_key: Mapped[str] = mapped_column(String(60), nullable=False)
+    summary_zh: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    summary_en: Mapped[str | None] = mapped_column(String(300))
+    description_md_zh: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    description_md_en: Mapped[str | None] = mapped_column(Text)
+
+    pricing_model: Mapped[str] = mapped_column(String(30), nullable=False, default="unknown")
+    price_note: Mapped[str | None] = mapped_column(String(200))
+    deployment: Mapped[str] = mapped_column(String(30), nullable=False, default="unknown")
+    features: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    pros: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    cons: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    best_for: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    not_for: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+
+    editor_score: Mapped[float | None] = mapped_column(Numeric(4, 1))
+    verdict: Mapped[str] = mapped_column(String(30), nullable=False, default="watch")
+    tested_at: Mapped[date | None] = mapped_column(Date)
+    last_verified_at: Mapped[date | None] = mapped_column(Date)
+
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
+    featured_rank: Mapped[int | None] = mapped_column(Integer)
+    sponsor_label: Mapped[str | None] = mapped_column(String(60))
+    seo_title: Mapped[str | None] = mapped_column(String(200))
+    seo_description: Mapped[str | None] = mapped_column(String(300))
+
+
+class TestingReview(Base, TimestampMixin):
+    """A hands-on write-up. Only published reviews are public."""
+
+    __tablename__ = "testing_reviews"
+    __table_args__ = (Index("ix_testing_reviews_status_published", "status", "published_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    slug: Mapped[str] = mapped_column(String(180), unique=True, nullable=False)
+    tool_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("testing_tools.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    dek: Mapped[str | None] = mapped_column(String(500))
+    body_md: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    body_md_en: Mapped[str | None] = mapped_column(Text)
+    verdict: Mapped[str] = mapped_column(String(30), nullable=False, default="reference")
+    tested_at: Mapped[date | None] = mapped_column(Date)
+    test_env: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    author: Mapped[str] = mapped_column(String(120), nullable=False, default="TECH RADAR")
+    cover_image_url: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    seo_title: Mapped[str | None] = mapped_column(String(200))
+    seo_description: Mapped[str | None] = mapped_column(String(300))
+
+
+class Subscriber(Base, TimestampMixin):
+    """A double opt-in newsletter subscriber.
+
+    The address is optional at rest because PIPL deletion blanks it; the salted
+    hash stays so the same address cannot be re-added by an import.
+    """
+
+    __tablename__ = "subscribers"
+    __table_args__ = (
+        UniqueConstraint("email_hash", name="uq_subscribers_email_hash"),
+        Index("ix_subscribers_status_created", "status", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    email: Mapped[str | None] = mapped_column(String(320))
+    email_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    frequency: Mapped[str] = mapped_column(String(20), nullable=False, default="weekly")
+    interests: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    source: Mapped[str | None] = mapped_column(String(80))
+    utm_source: Mapped[str | None] = mapped_column(String(120))
+    utm_medium: Mapped[str | None] = mapped_column(String(120))
+    utm_campaign: Mapped[str | None] = mapped_column(String(160))
+    referrer: Mapped[str | None] = mapped_column(Text)
+    consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    confirm_token_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    confirm_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    manage_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    manage_token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bounce_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class SubscriberEvent(Base):
+    """The audit trail behind a subscriber's state: requested, confirmed, …"""
+
+    __tablename__ = "subscriber_events"
+    __table_args__ = (
+        Index("ix_subscriber_events_subscriber_created", "subscriber_id", "created_at"),
+        Index("ix_subscriber_events_event_created", "event", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    subscriber_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subscribers.id", ondelete="CASCADE"))
+    event: Mapped[str] = mapped_column(String(30), nullable=False)
+    source: Mapped[str | None] = mapped_column(String(80))
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class EmailCampaign(Base, TimestampMixin):
+    __tablename__ = "email_campaigns"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    subject: Mapped[str] = mapped_column(String(300), nullable=False)
+    preheader: Mapped[str | None] = mapped_column(String(300))
+    body_md: Mapped[str] = mapped_column(Text, nullable=False)
+    segment: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admin_users.id"))
+    total_recipients: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sent_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class EmailDelivery(Base):
+    __tablename__ = "email_deliveries"
+    __table_args__ = (
+        UniqueConstraint("campaign_id", "subscriber_id", name="uq_email_delivery_campaign_subscriber"),
+        Index("ix_email_deliveries_campaign_status", "campaign_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    campaign_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("email_campaigns.id", ondelete="CASCADE"))
+    subscriber_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subscribers.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    error: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class AnalyticsEvent(Base):
+    """A first-party event. No third-party script is loaded to collect it.
+
+    The column is `payload`, not `metadata`: SQLAlchemy's Declarative API owns
+    `Base.metadata`, so a mapped attribute with that name breaks the class.
+    """
+
+    __tablename__ = "analytics_events"
+    __table_args__ = (
+        Index("ix_analytics_events_name_created", "event_name", "created_at"),
+        Index("ix_analytics_events_source_created", "utm_source", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    event_name: Mapped[str] = mapped_column(String(40), nullable=False)
+    path: Mapped[str] = mapped_column(String(300), nullable=False)
+    visitor_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    session_id: Mapped[str | None] = mapped_column(String(64))
+    referrer: Mapped[str | None] = mapped_column(Text)
+    utm_source: Mapped[str | None] = mapped_column(String(120))
+    utm_medium: Mapped[str | None] = mapped_column(String(120))
+    utm_campaign: Mapped[str | None] = mapped_column(String(160))
+    utm_content: Mapped[str | None] = mapped_column(String(160))
+    utm_term: Mapped[str | None] = mapped_column(String(160))
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

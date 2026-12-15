@@ -488,9 +488,12 @@ def create_intelligence_for_article(db: Session, source: DataSource, article: Ar
         blurb = (article.summary_zh or "").strip()
         title_zh = to_chinese(db, title) or title
         blurb_zh = to_chinese(db, blurb) if blurb else ""
-        summary = title_zh.strip() + (f"\n\n{blurb_zh[:300]}" if blurb_zh else "")
+        # No blurb in the feed means no summary. Copying the headline here made
+        # every such card print its title twice, and a reader cannot tell that
+        # the repetition is missing data rather than a rendering bug.
+        summary = f"{title_zh.strip()}\n\n{blurb_zh[:300]}" if blurb_zh else ""
         display_title = title_zh[:290]
-        summary_en = blurb[:400] if blurb else title[:290]
+        summary_en = blurb[:400] if blurb else ""
         title_en = title[:290]
         item = IntelligenceItem(
             slug=_unique_slug(

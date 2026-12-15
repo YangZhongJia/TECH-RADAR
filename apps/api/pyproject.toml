@@ -23,6 +23,11 @@ dependencies = [
     "redis==5.2.1",
     "python-dateutil==2.9.0.post0",
     "pyyaml==6.0.2",
+    # Email templates and Markdown rendering for the newsletter. Both are small
+    # and pinned; no email SaaS SDK is added, so switching provider means
+    # replacing `send_email` only.
+    "jinja2==3.1.5",
+    "mistune==3.1.4",
 ]
 
 [project.optional-dependencies]

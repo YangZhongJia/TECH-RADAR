@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -31,6 +32,10 @@ SEARCH_TOPICS = [
     "data-engineering",
     "devops",
 ]
+
+# Three pages per topic (~90 repos each) is the smallest depth that reaches past
+# the star-sorted top-30 that every previous run already ingested.
+SEARCH_PAGES = 3
 
 
 class GitHubAdapter(SourceAdapter):
@@ -102,27 +107,44 @@ class GitHubAdapter(SourceAdapter):
 
             seen = {row["full_name"] for row in trending}
             search_items: list[dict[str, Any]] = []
-            # Unauthenticated search allows 10 requests/minute, 30/hour. Eight topics
-            # at 30 results each is ~240 candidates per run without tripping it, and
-            # the topic spread keeps the catalogue from collapsing into one domain.
+            # Unauthenticated search allows 10 requests/minute, 30/hour. One page
+            # per topic only ever returns the same top-30, so a re-run adds
+            # nothing; paging walks deeper into each topic until the hourly
+            # bucket is nearly spent, and the caller keeps whatever landed.
             for topic in SEARCH_TOPICS:
-                response = await self._get(
-                    client,
-                    "https://api.github.com/search/repositories",
-                    params={"q": f"topic:{topic} stars:>300 pushed:>2025-01-01", "sort": "stars", "per_page": 30},
-                )
-                data = response.json()
-                for item in data.get("items", []):
-                    if item["full_name"] in seen:
-                        continue
-                    search_items.append(_rest_item(item))
-                    seen.add(item["full_name"])
-                remaining = response.headers.get("x-ratelimit-remaining")
-                if remaining in {"0", "1"}:
-                    notes.append("GitHub 搜索配额接近上限，本轮提前结束")
-                    break
-                # Search has a separate, stricter bucket than the core API.
-                await asyncio.sleep(6)
+                for page in range(1, SEARCH_PAGES + 1):
+                    response = await self._get(
+                        client,
+                        "https://api.github.com/search/repositories",
+                        params={
+                            "q": f"topic:{topic} stars:>300 pushed:>2025-01-01",
+                            "sort": "stars",
+                            "per_page": 30,
+                            "page": page,
+                        },
+                    )
+                    data = response.json()
+                    items = data.get("items", [])
+                    for item in items:
+                        if item["full_name"] in seen:
+                            continue
+                        search_items.append(_rest_item(item))
+                        seen.add(item["full_name"])
+                    remaining = response.headers.get("x-ratelimit-remaining")
+                    if remaining == "0":
+                        # The minute bucket is empty; paging is worth a short wait,
+                        # otherwise one cold minute truncates the whole run.
+                        wait = 61
+                        reset = response.headers.get("x-ratelimit-reset")
+                        if reset and reset.isdigit():
+                            wait = max(2, min(61, int(reset) - int(time.time()) + 1))
+                        notes.append(f"GitHub 搜索配额用尽，{wait} 秒后继续")
+                        await asyncio.sleep(wait)
+                    else:
+                        # Search has a separate, stricter bucket than the core API.
+                        await asyncio.sleep(6)
+                    if len(items) < 30:
+                        break  # last page for this topic
 
         items = trending + search_items
         if not items:

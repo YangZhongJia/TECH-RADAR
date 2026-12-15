@@ -246,6 +246,10 @@ def _split_bilingual(text: str) -> tuple[str, str] | None:
     return None
 
 
+# Short enough that a brand name ("OpenAI") never counts as an English half,
+# long enough that a real sentence does.
+_MIN_BILINGUAL_HALF = 12
+
 _SENTENCE_END = re.compile(r"(?<=[。！？.!?;；])\s*")
 
 
@@ -357,8 +361,12 @@ def to_chinese(db: Session | None, text: str) -> str:
     if _has_cjk(text):
         if _latin_ratio(text) <= 0.2:
             return text
-        # Mixed: the model gives the cleanest sentence; without it, keep the
-        # Chinese runs and drop the English ones.
+        # One line, both languages: the Chinese run is already the sentence.
+        # Translating it anyway paraphrased the source ("开源、隐私优先…" came
+        # back as "开源的知识工作空间") and cost tokens for the privilege.
+        kept = _keep_script(text, "zh") or ""
+        if len(kept.strip()) >= _MIN_BILINGUAL_HALF:
+            return kept.strip()
         translated = _llm_translation(text)
         if translated and _has_cjk(translated):
             return translated
@@ -378,18 +386,23 @@ def to_english(db: Session | None, text: str) -> str:
 
     halves = _split_bilingual(text)
     if halves:
-        chinese_half, _latin_half = halves
-        # The part carrying Chinese is the one that needs converting; the other
-        # is usually the brand name ("AutoClip｜The open-source …").
-        text = chinese_half if _has_cjk(chinese_half) else text
+        _chinese_half, latin_half = halves
+        # The Latin half is already the English sentence; sending it back
+        # through a model only paraphrases what the source actually said.
+        if latin_half and not _has_cjk(latin_half):
+            return latin_half
 
     if not _has_cjk(text):
         return text
 
+    latin = _keep_script(text, "en") or ""
+    if len(latin.strip()) >= _MIN_BILINGUAL_HALF:
+        return latin.strip()
+
     translated = _translate(db, text, "en")
     if translated and not _has_cjk(translated):
         return translated
-    return _keep_script(text, "en") or ""
+    return latin or ""
 
 
 def _translate(db: Session | None, text: str, target: str) -> str | None:

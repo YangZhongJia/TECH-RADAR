@@ -5,6 +5,7 @@ from typing import Any, Generic, Literal, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+from app.schemas.base import InputModel
 
 T = TypeVar("T")
 
@@ -338,7 +339,7 @@ class SearchResults(BaseModel):
 # ---- admin ----
 
 
-class LoginIn(BaseModel):
+class LoginIn(InputModel):
     username: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=1, max_length=200)
 
@@ -439,7 +440,7 @@ class AdminOverview(BaseModel):
 ProjectDetail.model_rebuild()
 
 
-class SubmissionIn(BaseModel):
+class SubmissionIn(InputModel):
     repo_url: str = Field(min_length=10, max_length=300)
     reason: str | None = Field(default=None, max_length=2000)
 
@@ -452,7 +453,7 @@ class SubmissionOut(BaseModel):
 FEEDBACK_CATEGORIES = ("correction", "suggestion", "bug", "other")
 
 
-class FeedbackIn(BaseModel):
+class FeedbackIn(InputModel):
     category: str = Field(default="other", max_length=30)
     message: str = Field(min_length=4, max_length=4000)
     page_path: str | None = Field(default=None, max_length=300)
@@ -613,7 +614,7 @@ class AdminAnalytics(BaseModel):
     visitors: list[VisitorRow] = []
 
 
-class PageViewIn(BaseModel):
+class PageViewIn(InputModel):
     path: str = Field(min_length=1, max_length=300)
 
 

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 style="font-size:20px;line-height:1.4;margin:0 0 14px;">确认订阅「测试雷达」</h1>
+<p style="margin:0 0 10px;">你正在订阅 {{ product_name }} 的「测试雷达」。每周一早上，3 个值得试的 AI 测试工具，附上手成本和坑。</p>
+<p style="margin:22px 0;">
+  <a href="{{ confirm_url }}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;">确认订阅</a>
+</p>
+<p style="font-size:13px;color:#6b7280;margin:0;">链接 {{ ttl_days }} 天内有效，只能使用一次。如果不是你本人，忽略这封邮件即可。</p>
+{% endblock %}

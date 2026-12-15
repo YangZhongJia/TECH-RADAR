@@ -1,6 +1,11 @@
 # TECH RADAR web image: build the SPA, serve it with nginx and proxy /api.
 FROM node:22-bookworm-slim AS build
 WORKDIR /web
+# The canonical/og:url base must be known at build time: prerendering has no
+# browser origin to read, and `http://web` inside the container would otherwise
+# end up in every <link rel=canonical>.
+ARG VITE_PUBLIC_BASE_URL
+ENV VITE_PUBLIC_BASE_URL=$VITE_PUBLIC_BASE_URL
 COPY package.json package-lock.json* ./
 # `npm ci` installs exactly the lockfile, so a server build cannot drift from
 # the versions that were verified locally.

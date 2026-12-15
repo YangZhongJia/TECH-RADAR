@@ -150,3 +150,26 @@ def test_new_article_gets_an_intelligence_item(client):
     finally:
         db.rollback()
         db.close()
+
+
+def test_feedback_queue_requires_a_session():
+    # Visitor feedback carries contact details; it is not a public list.
+    # A fresh client: the module one still holds the session from an earlier test.
+    with TestClient(app) as anonymous:
+        response = anonymous.get("/api/v1/admin/feedback")
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def test_nul_byte_in_search_query_does_not_500(client):
+    # Postgres text rejects 0x00, and every search box passes q into ILIKE.
+    response = client.get("/api/v1/projects", params={"q": "abc\x00"})
+    assert response.status_code == 200
+
+
+def test_request_models_strip_nul_bytes():
+    from app.schemas.public import FeedbackIn
+
+    payload = FeedbackIn(category="bug", message="hello\x00world", contact="a\x00b@example.com")
+    assert payload.message == "helloworld"
+    assert payload.contact == "ab@example.com"

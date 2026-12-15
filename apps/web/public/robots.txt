@@ -2,5 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /subscribe/confirm
+Disallow: /subscribe/preferences
 
-Sitemap: /sitemap.xml
+Sitemap: https://www.chidan365.cn/sitemap.xml

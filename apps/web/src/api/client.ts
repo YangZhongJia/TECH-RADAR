@@ -1,5 +1,11 @@
 import type {
   AdminAnalyticsData,
+  AdminCampaignsQuery,
+  AdminReviewsQuery,
+  AdminSubscribersQuery,
+  AdminToolsQuery,
+  CampaignData,
+  CampaignDetailData,
   FeedbackRowData,
   AdminDashboardData,
   AdminMe,
@@ -23,11 +29,28 @@ import type {
   RankingData,
   Topic,
   TopicDetail,
+  ReviewAdminData,
   ReviewDetailData,
   ReviewQueueItem,
   SearchResults,
+  SeoHealthData,
   SourceData,
+  SubscriberRowData,
+  SubscriberStatsData,
+  FunnelData,
+  SubscribePayload,
+  SubscriptionConfirmData,
+  SubscriptionPreferencesData,
+  SubscriptionStatusData,
   TaskData,
+  TestingCategoryCount,
+  TestingOverviewData,
+  TestingToolsQuery,
+  ToolAdminData,
+  ToolCardData,
+  ToolDetailData,
+  ReviewCardData,
+  TestingReviewDetailData,
 } from '@/types/api'
 
 import { localeSignal, t } from '@/utils/i18n'
@@ -44,7 +67,9 @@ function localizedError(code: string | undefined, message: string | undefined, p
       ? 'project'
       : /^\/rankings/.test(path)
         ? 'ranking'
-        : /^\/agents/.test(path)
+        : /^\/testing/.test(path)
+          ? 'testing'
+          : /^\/agents/.test(path)
           ? 'agent'
           : /^\/models/.test(path)
             ? 'model'
@@ -110,14 +135,52 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<Envelop
   return payload as Envelope<T>
 }
 
-function qs(params: Record<string, string | number | boolean | null | undefined>): string {
+type QueryValue = string | number | boolean | null | undefined | string[]
+
+function qs(params: Record<string, QueryValue>): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
     if (value === null || value === undefined || value === '') continue
+    // List filters (pricing, deployment, verdict) repeat the key per value.
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        if (entry) search.append(key, entry)
+      }
+      continue
+    }
     search.set(key, String(value))
   }
   const text = search.toString()
   return text ? `?${text}` : ''
+}
+
+/** Fetch a non-JSON response (the subscriber CSV) with the session cookie. */
+async function requestBlob(path: string): Promise<Blob> {
+  let response: Response
+  try {
+    response = await fetch(`${BASE}${path}`, {
+      credentials: 'include',
+      headers: { Accept: 'text/csv' },
+    })
+  } catch {
+    throw new ApiError(t('err.network'), 'NETWORK_ERROR', 0, null)
+  }
+  if (!response.ok) {
+    let payload: unknown = null
+    try {
+      payload = await response.json()
+    } catch {
+      payload = null
+    }
+    const err = (payload as { error?: { code?: string; message?: string; request_id?: string } } | null)?.error
+    throw new ApiError(
+      localizedError(err?.code, err?.message, path) || t('err.http').replace('{status}', String(response.status)),
+      err?.code || 'HTTP_ERROR',
+      response.status,
+      err?.request_id ?? null,
+    )
+  }
+  return response.blob()
 }
 
 export interface ProjectQuery {
@@ -200,6 +263,48 @@ export const api = {
       }[]
       note: string
     }>(`/benchmarks/${encodeURIComponent(key)}/leaderboard`),
+
+  /* ---------- testing channel ---------- */
+  testingOverview: () => request<TestingOverviewData>('/testing/overview'),
+  testingCategories: () => request<TestingCategoryCount[]>('/testing/categories'),
+  testingTools: (params: TestingToolsQuery = {}) =>
+    request<ToolCardData[]>(`/testing/tools${qs(params as Record<string, string | number | undefined>)}`),
+  testingTool: (slug: string) => request<ToolDetailData>(`/testing/tools/${encodeURIComponent(slug)}`),
+  testingReviews: (params: { page?: number; page_size?: number } = {}) =>
+    request<ReviewCardData[]>(`/testing/reviews${qs(params)}`),
+  testingReview: (slug: string) => request<TestingReviewDetailData>(`/testing/reviews/${encodeURIComponent(slug)}`),
+
+  /* ---------- subscriptions (double opt-in) ---------- */
+  subscribe: (payload: SubscribePayload) =>
+    request<{ status: string }>('/subscriptions', { method: 'POST', body: JSON.stringify(payload) }),
+  subscriptionStatus: (token: string) =>
+    request<SubscriptionStatusData>('/subscriptions/status', {
+      headers: { 'X-Subscription-Token': token },
+    }),
+  subscriptionPreferences: (token: string) =>
+    request<SubscriptionPreferencesData>('/subscriptions/preferences', {
+      headers: { 'X-Subscription-Token': token },
+    }),
+  confirmSubscription: (token: string) =>
+    request<SubscriptionConfirmData>('/subscriptions/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+  unsubscribe: (token: string) =>
+    request<{ status: string }>('/subscriptions/unsubscribe', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+  updatePreferences: (token: string, frequency: string, interests: string[]) =>
+    request<SubscriptionPreferencesData>('/subscriptions/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify({ token, frequency, interests }),
+    }),
+  resendConfirmation: (token: string) =>
+    request<{ status: string }>('/subscriptions/resend', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
 }
 
 export const adminApi = {
@@ -248,4 +353,64 @@ export const adminApi = {
   publishReport: (id: string) =>
     request<{ id: string; status: string }>(`/admin/reports/${id}/publish`, { method: 'POST' }),
   audit: () => request<{ id: string; action: string; target_type: string; target_id: string; reason: string | null; actor: string; created_at: string }[]>('/admin/audit'),
+
+  /* ---------- /testing content ---------- */
+  testingToolList: (params: AdminToolsQuery = {}) =>
+    request<ToolAdminData[]>(`/admin/testing/tools${qs(params)}`),
+  testingTool: (id: string) => request<ToolAdminData>(`/admin/testing/tools/${id}`),
+  createTestingTool: (body: Record<string, unknown>) =>
+    request<ToolAdminData>('/admin/testing/tools', { method: 'POST', body: JSON.stringify(body) }),
+  patchTestingTool: (id: string, body: Record<string, unknown>) =>
+    request<ToolAdminData>(`/admin/testing/tools/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  publishTestingTool: (id: string) =>
+    request<ToolAdminData>(`/admin/testing/tools/${id}/publish`, { method: 'POST' }),
+  archiveTestingTool: (id: string) =>
+    request<ToolAdminData>(`/admin/testing/tools/${id}/archive`, { method: 'POST' }),
+  verifyTestingTool: (id: string, verifiedAt?: string | null) =>
+    request<ToolAdminData>(`/admin/testing/tools/${id}/verify`, {
+      method: 'POST',
+      body: JSON.stringify({ verified_at: verifiedAt ?? null }),
+    }),
+  testingReviewList: (params: AdminReviewsQuery = {}) =>
+    request<ReviewAdminData[]>(`/admin/testing/reviews${qs(params)}`),
+  createTestingReview: (body: Record<string, unknown>) =>
+    request<ReviewAdminData>('/admin/testing/reviews', { method: 'POST', body: JSON.stringify(body) }),
+  patchTestingReview: (id: string, body: Record<string, unknown>) =>
+    request<ReviewAdminData>(`/admin/testing/reviews/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  publishTestingReview: (id: string) =>
+    request<ReviewAdminData>(`/admin/testing/reviews/${id}/publish`, { method: 'POST' }),
+
+  /* ---------- subscribers ---------- */
+  subscribers: (params: AdminSubscribersQuery = {}) =>
+    request<SubscriberRowData[]>(`/admin/subscribers${qs(params)}`),
+  subscriberStats: () => request<SubscriberStatsData>('/admin/subscribers/stats'),
+  exportSubscribers: (params: Omit<AdminSubscribersQuery, 'page' | 'page_size'>) =>
+    requestBlob(`/admin/subscribers/export.csv${qs(params)}`),
+  resendSubscriberConfirmation: (id: string) =>
+    request<{ status: string }>(`/admin/subscribers/${id}/resend`, { method: 'POST' }),
+  unsubscribeSubscriber: (id: string) =>
+    request<{ status: string }>(`/admin/subscribers/${id}/unsubscribe`, { method: 'POST' }),
+  deleteSubscriber: (id: string) =>
+    request<{ status: string }>(`/admin/subscribers/${id}`, { method: 'DELETE' }),
+
+  /* ---------- campaigns ---------- */
+  campaigns: (params: AdminCampaignsQuery = {}) =>
+    request<CampaignData[]>(`/admin/campaigns${qs(params)}`),
+  campaign: (id: string) => request<CampaignDetailData>(`/admin/campaigns/${id}`),
+  createCampaign: (body: Record<string, unknown>) =>
+    request<CampaignData>('/admin/campaigns', { method: 'POST', body: JSON.stringify(body) }),
+  patchCampaign: (id: string, body: Record<string, unknown>) =>
+    request<CampaignData>(`/admin/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  testCampaign: (id: string, email: string) =>
+    request<{ status: string }>(`/admin/campaigns/${id}/test`, {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  sendCampaign: (id: string) =>
+    request<{ status: string; total_recipients: number }>(`/admin/campaigns/${id}/send`, { method: 'POST' }),
+  campaignPreviewUrl: (id: string) => `${BASE}/admin/campaigns/${id}/preview`,
+
+  /* ---------- funnel and SEO ---------- */
+  funnel: (days = 30) => request<FunnelData>(`/admin/analytics/funnel${qs({ days })}`),
+  seoHealth: () => request<SeoHealthData>('/admin/seo/health'),
 }

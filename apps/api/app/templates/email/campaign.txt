@@ -1,0 +1,6 @@
+{{ subject }}
+
+{{ body_text }}
+
+管理订阅偏好：{{ preferences_url }}
+退订：{{ unsubscribe_url }}

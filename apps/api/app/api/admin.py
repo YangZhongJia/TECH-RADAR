@@ -639,6 +639,7 @@ def feedback_queue(
     status: str = Query("pending", max_length=30),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
+    _: AdminUser = Depends(require_admin),
 ):
     """Messages visitors left through the footer form.
 

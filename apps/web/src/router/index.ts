@@ -1,13 +1,15 @@
 import { watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { adminApi, setCsrfToken } from '@/api/client'
+import { getAttribution } from '@/utils/attribution'
 import { localeSignal, t } from '@/utils/i18n'
 
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior(to, _from, saved) {
     if (saved) return saved
-    if (to.hash) return { el: to.hash, top: 90 }
+    // The subscribe links carry a raw token in the fragment; it is not a DOM id.
+    if (to.hash && !to.path.startsWith('/subscribe/')) return { el: to.hash, top: 90 }
     return { top: 0 }
   },
   routes: [
@@ -33,6 +35,42 @@ const router = createRouter({
     { path: '/about', name: 'about', component: () => import('@/views/AboutView.vue') },
     { path: '/submit', name: 'submit', component: () => import('@/views/SubmitView.vue') },
     { path: '/feedback', name: 'feedback', component: () => import('@/views/FeedbackView.vue') },
+    { path: '/testing', name: 'testing-hub', component: () => import('@/views/testing/TestingHubView.vue') },
+    { path: '/testing/tools', name: 'testing-tools', component: () => import('@/views/testing/TestingToolsView.vue') },
+    {
+      path: '/testing/tools/:slug',
+      name: 'testing-tool-detail',
+      component: () => import('@/views/testing/TestingToolDetailView.vue'),
+    },
+    { path: '/testing/reviews', name: 'testing-reviews', component: () => import('@/views/testing/TestingReviewsView.vue') },
+    {
+      path: '/testing/reviews/:slug',
+      name: 'testing-review-detail',
+      component: () => import('@/views/testing/TestingReviewDetailView.vue'),
+    },
+    { path: '/subscribe', name: 'subscribe', component: () => import('@/views/testing/SubscribeView.vue') },
+    {
+      path: '/subscribe/confirm',
+      name: 'subscribe-confirm',
+      component: () => import('@/views/testing/SubscribeConfirmView.vue'),
+    },
+    {
+      path: '/subscribe/confirmed',
+      name: 'subscribe-confirmed',
+      component: () => import('@/views/testing/SubscribeStatusView.vue'),
+      props: { mode: 'confirmed' },
+    },
+    {
+      path: '/subscribe/unsubscribed',
+      name: 'subscribe-unsubscribed',
+      component: () => import('@/views/testing/SubscribeStatusView.vue'),
+      props: { mode: 'unsubscribed' },
+    },
+    {
+      path: '/subscribe/preferences',
+      name: 'subscribe-preferences',
+      component: () => import('@/views/testing/SubscribePreferencesView.vue'),
+    },
     { path: '/admin/login', name: 'admin-login', component: () => import('@/views/admin/AdminLogin.vue') },
     { path: '/admin', name: 'admin', component: () => import('@/views/admin/AdminLayout.vue'), meta: { requiresAuth: true }, children: [
       { path: '', name: 'admin-overview', component: () => import('@/views/admin/AdminOverview.vue') },
@@ -44,6 +82,12 @@ const router = createRouter({
       { path: 'analytics', name: 'admin-analytics', component: () => import('@/views/admin/AdminAnalytics.vue') },
       { path: 'feedback', name: 'admin-feedback', component: () => import('@/views/admin/AdminFeedback.vue') },
       { path: 'reports', name: 'admin-reports', component: () => import('@/views/admin/AdminReports.vue') },
+      { path: 'testing/tools', name: 'admin-testing-tools', component: () => import('@/views/admin/AdminTestingTools.vue') },
+      { path: 'testing/reviews', name: 'admin-testing-reviews', component: () => import('@/views/admin/AdminTestingReviews.vue') },
+      { path: 'subscribers', name: 'admin-subscribers', component: () => import('@/views/admin/AdminSubscribers.vue') },
+      { path: 'campaigns', name: 'admin-campaigns', component: () => import('@/views/admin/AdminCampaigns.vue') },
+      { path: 'funnel', name: 'admin-funnel', component: () => import('@/views/admin/AdminFunnel.vue') },
+      { path: 'seo', name: 'admin-seo', component: () => import('@/views/admin/AdminSeo.vue') },
     ] },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
   ],
@@ -61,6 +105,8 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
+  // Capture first-touch UTM/referrer before any navigation rewrites the URL.
+  if (!String(to.path).startsWith('/admin')) getAttribution()
   // One ping per public page render. Fire-and-forget: analytics must never delay
   // or break navigation, and the server dedupes by visitor per day.
   if (!String(to.path).startsWith('/admin')) {
@@ -109,8 +155,24 @@ const titleKeys: Record<string, string> = {
   about: 'title.about',
   submit: 'title.submit',
   feedback: 'title.feedback',
+  'testing-hub': 'title.testing',
+  'testing-tools': 'title.testingTools',
+  'testing-tool-detail': 'title.testingToolDetail',
+  'testing-reviews': 'title.testingReviews',
+  'testing-review-detail': 'title.testingReviewDetail',
+  subscribe: 'title.subscribe',
+  'subscribe-confirm': 'title.subscribeConfirm',
+  'subscribe-confirmed': 'title.subscribeConfirmed',
+  'subscribe-unsubscribed': 'title.subscribeUnsubscribed',
+  'subscribe-preferences': 'title.subscribePreferences',
   admin: 'title.admin',
   'admin-analytics': 'title.adminAnalytics',
+  'admin-testing-tools': 'title.adminTestingTools',
+  'admin-testing-reviews': 'title.adminTestingReviews',
+  'admin-subscribers': 'title.adminSubscribers',
+  'admin-campaigns': 'title.adminCampaigns',
+  'admin-funnel': 'title.adminFunnel',
+  'admin-seo': 'title.adminSeo',
 }
 
 export default router

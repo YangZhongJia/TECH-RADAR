@@ -224,7 +224,7 @@ useRefreshOnVisible(load)
                       <span v-if="item.ai_generated" class="chip warning" style="margin-left: auto">{{ t('daily.aiGenerated') }}</span>
                     </div>
                     <div class="project-card-title">{{ item.title }}</div>
-                    <p class="project-card-desc">{{ item.summary }}</p>
+                    <p v-if="item.summary" class="project-card-desc">{{ item.summary }}</p>
                     <div class="project-card-foot">
                       <span>{{ relativeTime(item.published_at || item.source_published_at || item.collected_at) }}</span>
                     </div>

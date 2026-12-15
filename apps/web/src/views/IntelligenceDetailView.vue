@@ -123,7 +123,7 @@ watch(() => route.params.slug, load, { immediate: true })
             </RouterLink>
           </div>
 
-          <div class="panel" style="margin-top: var(--gap)">
+          <div v-if="item.summary" class="panel" style="margin-top: var(--gap)">
             <div class="panel-head">
               <h2 class="panel-title">{{ t('intel.summary') }}</h2>
               <span class="panel-more">{{ relativeTime(item.source_published_at || item.collected_at) }}</span>

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +21,43 @@ class Settings(BaseSettings):
     # Shown in the crawler User-Agent so a source operator can ask us to stop.
     # Must be a real, monitored address; a placeholder breaks the robots contract.
     crawler_contact_email: str = "1149332586@qq.com"
+
+    # --- testing channel: subscriptions and email -------------------------
+    # `console` only logs; production must set `smtp` or startup fails, because
+    # logging a confirmation token in production leaks a live credential.
+    email_provider: str = "console"
+    # Deliverable-before-SMTP escape hatch: without it an existing production
+    # `.env` that still says console would stop booting. It must be set on
+    # purpose, so a silent console mailer is still impossible.
+    allow_console_email: bool = False
+    email_from: str = "TECH RADAR <news@chidan365.cn>"
+    email_reply_to: str = "hello@chidan365.cn"
+    unsubscribe_mailbox: str = "unsubscribe@chidan365.cn"
+    # Stable HMAC key for subscriber email hashes. Must not reuse SECRET_KEY:
+    # rotating the session key must not change who a subscriber is.
+    pii_hash_secret: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    subscription_confirm_ttl_hours: int = 168
+    rate_limit_subscribe_per_hour: int = 5
+
+    # --- prerender --------------------------------------------------------
+    prerender_base_url: str = "http://web"
+    prerender_limit: int = 100
+
+    @property
+    def pii_secret(self) -> str:
+        """The key used for subscriber hashes; falls back only in development."""
+        if self.pii_hash_secret:
+            return self.pii_hash_secret
+        return self.secret_key
+
+    @property
+    def email_ready(self) -> bool:
+        return self.email_provider == "smtp" and bool(self.smtp_host)
 
     database_url: str = "postgresql+psycopg://techradar:techradar@localhost:55432/techradar"
     redis_url: str = "redis://localhost:56379/0"
@@ -86,6 +123,29 @@ class Settings(BaseSettings):
     @property
     def llm_enabled(self) -> bool:
         return bool(self.openai_api_key and self.llm_model)
+
+    @model_validator(mode="after")
+    def _production_requirements(self) -> Settings:
+        """Refuse to boot a production process that would silently leak or lie.
+
+        An empty SECRET_KEY signs admin cookies with a known key; an empty
+        PII_HASH_SECRET turns subscriber hashes into plain SHA-256 of the
+        address, reversible with a wordlist; the console mailer drops every
+        confirmation on the floor; an http:// base URL mails dead links.
+        """
+        if self.app_env != "production":
+            return self
+        missing = [name for name, value in (("SECRET_KEY", self.secret_key), ("PII_HASH_SECRET", self.pii_hash_secret)) if not value]
+        if missing:
+            raise ValueError(f"production requires {', '.join(missing)}")
+        if not self.public_base_url.startswith("https://"):
+            raise ValueError("PUBLIC_BASE_URL must be an https:// URL in production")
+        if self.email_provider.strip().lower() == "console" and not self.allow_console_email:
+            raise ValueError(
+                "EMAIL_PROVIDER=console is not allowed in production; set SMTP_* and EMAIL_PROVIDER=smtp, "
+                "or set ALLOW_CONSOLE_EMAIL=true deliberately to run without mail"
+            )
+        return self
 
 
 @lru_cache

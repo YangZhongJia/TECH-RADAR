@@ -9,6 +9,7 @@ import type { OverviewData, RankingData } from '@/types/api'
 import { topicLabel } from '@/utils/topics'
 import { t } from '@/utils/i18n'
 import { metricLabel, metricWindow, rankingName } from '@/utils/labels'
+import { usePageMeta, type PageMeta } from '@/utils/seo'
 import BaseChart from '@/components/BaseChart.vue'
 import CountUpValue from '@/components/CountUpValue.vue'
 import DataState from '@/components/DataState.vue'
@@ -32,6 +33,10 @@ const router = useRouter()
 const heroRef = ref<HTMLElement | null>(null)
 useTilt(heroRef, { maxTilt: 7, lift: 8 })
 const loading = ref(true)
+// null until the overview lands: the prerender pass waits for this, so a failing
+// API skips the page instead of baking an error state into dist/.
+const pageMeta = ref<PageMeta | null>(null)
+usePageMeta(pageMeta)
 const error = ref<string | null>(null)
 const data = ref<OverviewData | null>(null)
 const trendRange = ref<'24h' | '7d' | '30d'>('24h')
@@ -131,6 +136,10 @@ async function load() {
     const res = await api.overview()
     data.value = res.data
     if (res.data.rankings[0]) rankingTab.value = res.data.rankings[0].key
+    pageMeta.value = {
+      title: '测试雷达 · 测试工程师的 AI 工具情报 | TECH RADAR',
+      description: '测试工程师的 AI 工具情报：每天 3 分钟，知道哪个 AI 测试工具值得试、哪个别碰。',
+    }
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : t('home.loadFail')
   } finally {
