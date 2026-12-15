@@ -5,6 +5,7 @@ from typing import Any, Generic, Literal, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+
 from app.schemas.base import InputModel
 
 T = TypeVar("T")

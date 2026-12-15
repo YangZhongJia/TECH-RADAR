@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.base import InputModel
+from app.schemas.subscriptions import UtmIn
 
 
 class SegmentIn(InputModel):
