@@ -288,3 +288,20 @@ def test_seed_path_walks_parents_without_indexing_past_root(tmp_path):
 
     assert _seed_path("docs/seed/testing_channel_published.json").exists()
     assert _seed_path(str(tmp_path / "missing.json")).name == "missing.json"
+
+
+@requires_db
+def test_sitemap_omits_unfinished_channel_when_flag_off(monkeypatch):
+    from app.core.config import settings
+    from app.db.session import SessionLocal
+    from app.services.sitemap import build_sitemap
+
+    monkeypatch.setattr(settings, "feature_testing_channel", False)
+    db = SessionLocal()
+    try:
+        xml = build_sitemap(db)
+    finally:
+        db.close()
+    assert "/testing/tools" not in xml
+    assert "/subscribe" not in xml
+    assert "/rankings" in xml

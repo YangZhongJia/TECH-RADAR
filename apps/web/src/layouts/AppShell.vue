@@ -6,6 +6,7 @@ import SearchDialog from '@/components/SearchDialog.vue'
 import LanguageMenu from '@/components/LanguageMenu.vue'
 import LikeButton from '@/components/LikeButton.vue'
 import { useScrolled } from '@/composables/useScrolled'
+import { testingChannelEnabled } from '@/utils/features'
 import { locales, localeSignal, setLocale, t } from '@/utils/i18n'
 import { applyTheme, readTheme, type Theme } from '@/utils/theme'
 
@@ -17,10 +18,18 @@ const scrolled = useScrolled(24)
 
 // Primary row = the channel plus the live data boards. The rest stays one
 // click away in 更多; nothing is deleted and every route keeps working.
-const nav = [
-  { to: '/testing', label: 'nav.testing', fallback: '测试 AI', icon: 'flask' },
-  { to: '/testing/tools', label: 'nav.tools', fallback: '工具库', icon: 'book' },
-  { to: '/testing/reviews', label: 'nav.reviews', fallback: '实测', icon: 'review' },
+type NavItem = { to: string; label: string; fallback: string; icon: string }
+
+// The testing channel is unfinished, so its three entries only render when
+// VITE_FEATURE_TESTING allows it. The rest of the primary row is unaffected.
+const nav: NavItem[] = [
+  ...(testingChannelEnabled
+    ? [
+        { to: '/testing', label: 'nav.testing', fallback: '测试 AI', icon: 'flask' },
+        { to: '/testing/tools', label: 'nav.tools', fallback: '工具库', icon: 'book' },
+        { to: '/testing/reviews', label: 'nav.reviews', fallback: '实测', icon: 'review' },
+      ]
+    : []),
   { to: '/rankings', label: 'nav.rankings', fallback: '排行榜', icon: 'trophy' },
   { to: '/agents', label: 'nav.agents', fallback: 'AI Agent', icon: 'bot' },
   { to: '/models', label: 'nav.models', fallback: '大模型', icon: 'chip' },

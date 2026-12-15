@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     crawler_contact_email: str = "1149332586@qq.com"
 
     # --- testing channel: subscriptions and email -------------------------
+    # The channel is still being finished; production turns it off so its
+    # routes, API and sitemap entries disappear. Local dev keeps it on.
+    feature_testing_channel: bool = True
     # `console` only logs; production must set `smtp` or startup fails, because
     # logging a confirmation token in production leaks a live credential.
     email_provider: str = "console"

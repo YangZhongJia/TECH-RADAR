@@ -110,10 +110,12 @@ async def disable_api_caching(request: Request, call_next):
     return response
 
 app.include_router(public_api.router, prefix=settings.api_prefix, tags=["public"])
-app.include_router(testing_api.router, prefix=f"{settings.api_prefix}/testing", tags=["testing"])
+if settings.feature_testing_channel:
+    app.include_router(testing_api.router, prefix=f"{settings.api_prefix}/testing", tags=["testing"])
 app.include_router(admin_api.router, prefix=f"{settings.api_prefix}/admin", tags=["admin"])
-app.include_router(admin_testing_api.router, prefix=f"{settings.api_prefix}/admin/testing", tags=["admin-testing"])
-app.include_router(subscriptions_api.router, prefix=f"{settings.api_prefix}/subscriptions", tags=["subscriptions"])
+if settings.feature_testing_channel:
+    app.include_router(admin_testing_api.router, prefix=f"{settings.api_prefix}/admin/testing", tags=["admin-testing"])
+    app.include_router(subscriptions_api.router, prefix=f"{settings.api_prefix}/subscriptions", tags=["subscriptions"])
 app.include_router(analytics_api.router, prefix=settings.api_prefix, tags=["analytics"])
 app.include_router(admin_growth_api.router, prefix=f"{settings.api_prefix}/admin", tags=["admin-growth"])
 # Crawlers expect the sitemap at the root, so this one carries no prefix.

@@ -26,10 +26,6 @@ def build_sitemap(db: Session, base_url: str | None = None) -> str:
     base = (base_url or settings.public_base_url or "").rstrip("/")
     entries: list[tuple[str, str | None]] = [
         ("/", None),
-        ("/testing", None),
-        ("/testing/tools", None),
-        ("/testing/reviews", None),
-        ("/subscribe", None),
         ("/daily", None),
         ("/projects", None),
         ("/rankings", None),
@@ -39,6 +35,16 @@ def build_sitemap(db: Session, base_url: str | None = None) -> str:
         ("/models", None),
         ("/about", None),
     ]
+
+    if settings.feature_testing_channel:
+        entries.extend(
+            [
+                ("/testing", None),
+                ("/testing/tools", None),
+                ("/testing/reviews", None),
+                ("/subscribe", None),
+            ]
+        )
 
     from app.services.normalization import SITE_TOPICS
 
@@ -54,10 +60,11 @@ def build_sitemap(db: Session, base_url: str | None = None) -> str:
         entries.append((f"/intelligence/{item.slug}", _stamp(item.published_at or item.collected_at)))
 
     # The channel's own pages: published tools and reviews only.
-    for tool in db.execute(select(TestingTool).where(TestingTool.status == "published")).scalars():
-        entries.append((f"/testing/tools/{tool.slug}", _stamp(tool.last_verified_at or tool.updated_at)))
-    for review in db.execute(select(TestingReview).where(TestingReview.status == "published")).scalars():
-        entries.append((f"/testing/reviews/{review.slug}", _stamp(review.published_at or review.updated_at)))
+    if settings.feature_testing_channel:
+        for tool in db.execute(select(TestingTool).where(TestingTool.status == "published")).scalars():
+            entries.append((f"/testing/tools/{tool.slug}", _stamp(tool.last_verified_at or tool.updated_at)))
+        for review in db.execute(select(TestingReview).where(TestingReview.status == "published")).scalars():
+            entries.append((f"/testing/reviews/{review.slug}", _stamp(review.published_at or review.updated_at)))
 
     # De-duplicate: an intelligence item can point at a project already listed.
     seen: set[str] = set()

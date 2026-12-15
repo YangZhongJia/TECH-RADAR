@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { adminApi, setCsrfToken } from '@/api/client'
 import type { AdminMe } from '@/types/api'
+import { testingChannelEnabled } from '@/utils/features'
 import { applyTheme, readTheme, type Theme } from '@/utils/theme'
 import { t } from '@/utils/i18n'
 
@@ -19,7 +20,7 @@ function toggleTheme() {
   applyTheme(theme.value)
 }
 
-const navGroups = [
+const navGroups = ([
   {
     labelKey: 'admin.groupContent',
     items: [
@@ -55,7 +56,12 @@ const navGroups = [
       { to: '/admin/dashboard', labelKey: 'admin.navDashboard', descKey: 'admin.navDashboardDesc' },
     ],
   },
-]
+] as const).map((group) => ({
+  ...group,
+  // Testing screens are hidden while the channel is unfinished; the routes
+  // are gated by the same flag, so the links cannot lead to a dead page.
+  items: group.items.filter((item) => testingChannelEnabled || !item.to.startsWith('/admin/testing')),
+}))
 
 const nav = navGroups.flatMap((group) => group.items)
 
