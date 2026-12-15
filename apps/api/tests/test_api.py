@@ -173,3 +173,15 @@ def test_request_models_strip_nul_bytes():
     payload = FeedbackIn(category="bug", message="hello\x00world", contact="a\x00b@example.com")
     assert payload.message == "helloworld"
     assert payload.contact == "ab@example.com"
+
+
+def test_sitemap_uses_the_configured_base_not_the_proxy_scheme(client):
+    # TLS terminates at Caddy, so the request the API sees says http://. The
+    # sitemap must still advertise the canonical https base from settings.
+    from app.core.config import settings
+
+    response = client.get("/sitemap.xml")
+    assert response.status_code == 200
+    base = settings.public_base_url.rstrip("/")
+    assert f"<loc>{base}/</loc>" in response.text
+    assert "http://testserver" not in response.text

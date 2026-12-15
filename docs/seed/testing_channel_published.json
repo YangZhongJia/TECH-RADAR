@@ -1,0 +1,1832 @@
+{
+ "generated_at": "2026-12-15T01:29:38.043755+00:00",
+ "note": "Published testing-channel content. Import with: python -m app.cli import-testing --file docs/seed/testing_channel_published.json",
+ "tools": [
+  {
+   "slug": "grafana-k6",
+   "name": "Grafana k6",
+   "vendor": "Grafana Labs",
+   "website_url": "https://grafana.com/oss/k6/",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "performance",
+   "summary_zh": "k6 把负载测试写成可入 Git 的 JavaScript 脚本，用阈值和退出码把性能回归变成 CI 里可判定的质量门。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n传统压测工具的问题是「测试资产留在 GUI 工程文件里」：脚本进不了代码评审，压测结果散落在个人电脑上，性能回归没人定期跑。k6 把测试定义变成一份纯文本 JS 脚本，和业务代码一起托管、一起评审、一起在流水线里执行。它按协议层发压（HTTP/1.1、HTTP/2、gRPC、WebSocket、SOAP 等），用 scenarios 描述负载曲线（固定 VU、爬坡、固定到达率、按迭代数），用 thresholds 声明「p95 < 500ms 且错误率 < 1% 才算通过」，不达标时进程返回非零退出码，CI 直接失败。单 Go 二进制执行，不需要 JVM 或额外运行时，资源开销低，单机就能压出可观的请求量。配套的 Grafana Cloud k6 提供托管执行、多地域发压和 Grafana 里的结果看板。\n\n## 怎么用上\n\n安装走 Homebrew、apt 仓库、Docker 镜像或直接下载二进制，几分钟内可跑通第一个 `k6 run script.js`。脚本里 `export const options` 声明 scenarios 和 thresholds，`export default function` 写单次迭代逻辑，用 checks 做断言。结果可输出 JSON/CSV，或用 remote write 直接推进 Prometheus，再在 Grafana 里出图；本地调试加 `--out json` 就够。接 CI 时关键是 `k6 run` 的退出码，阈值不通过会返回 99，流水线据此阻断。需要录制时用独立的 k6 Studio 桌面应用把浏览器操作转成脚本骨架，再把选择器和参数手工改成参数化版本。特殊协议或自定义逻辑通过 xk6 编译带扩展的二进制。\n\n## 注意什么\n\n第一，它要求写代码，团队里没有能维护 JS 脚本的人，长期会退化成「一次性压测」。第二，脚本运行在 Go 内嵌的 JS 引擎里，不是 Node 环境，npm 包和浏览器 API 不能想当然直接用，需要打包工具或改用扩展。第三，开源版没有图形化编排和结果分析，压测报告依赖外部时序库与看板，只想「点一下看报告」的人会不适应。第四，多地域分布式发压要么买 Grafana Cloud，要么自己搭多台机器并用外部方式协调，不要把开源版当成开箱的分布式压测平台。第五，browser 模块跑的是真实 Chromium，单机能开的并发远低于协议测试，成本要单独评估。第六，核心采用 AGPL 许可，如果要把 k6 嵌进对外分发的产品，需先过法务。第七，阈值不要卡在实测值边缘，否则会变成随机失败的 flaky 门禁。",
+   "description_md_en": null,
+   "pricing_model": "freemium",
+   "price_note": "k6 开源核心免费（AGPL-3.0）；Grafana Cloud k6 为用量计费的商业服务，含免费额度，具体价格与额度以官网为准",
+   "deployment": "hybrid",
+   "features": [
+    "JavaScript 脚本化负载测试",
+    "thresholds 阈值与 CI 退出码",
+    "scenarios 负载曲线与到达率模型",
+    "gRPC / WebSocket / 浏览器测试",
+    "Prometheus 与 Grafana Cloud 输出",
+    "xk6 扩展编译"
+   ],
+   "pros": [
+    "测试脚本是纯文本 JS，可进 Git、走代码评审、随服务一起演进",
+    "thresholds 加非零退出码，让性能回归能作为 CI 门禁自动阻断",
+    "单个 Go 二进制无外部依赖，安装和容器化都简单，单机负载密度高",
+    "协议覆盖广（HTTP/2、gRPC、WebSocket 等），且有 xk6 扩展机制补齐长尾协议",
+    "场景模型完整，支持固定到达率的开放模型和固定 VU 的闭合模型",
+    "结果可 remote write 到 Prometheus，复用团队已有的 Grafana 观测栈"
+   ],
+   "cons": [
+    "开源版没有图形化用例编排和结果分析，必须写脚本并自建看板",
+    "内嵌 JS 运行时不是 Node，npm 生态与浏览器 API 受限，常需额外打包或扩展",
+    "大规模多地域分布式发压依赖付费的 Grafana Cloud，或自行搭机器协调",
+    "browser 模块基于真实 Chromium，并发能力远低于协议测试，资源成本高",
+    "AGPL 许可对嵌入、二次分发场景有约束，需法务确认",
+    "阈值设置不当容易产生偶发失败的流水线噪声"
+   ],
+   "best_for": [
+    "研发与平台团队把性能回归纳入 CI/CD 流水线",
+    "API 与微服务的协议级压测（HTTP/gRPC/WebSocket）",
+    "已使用 Prometheus + Grafana 作为观测底座的组织",
+    "SRE 做容量验证与稳定性压测"
+   ],
+   "not_for": [
+    "需要零代码图形化录制回放、由非开发人员独立完成压测的团队",
+    "需要开箱即用的多地域分布式发压且预算受限的场景",
+    "只做一次性验收压测、不打算长期维护脚本的项目"
+   ],
+   "editor_score": 88.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "k6",
+   "name": "k6",
+   "vendor": "Grafana Labs",
+   "website_url": "https://k6.io",
+   "repo_url": "https://github.com/grafana/k6",
+   "logo_url": null,
+   "category_key": "performance",
+   "summary_zh": "k6 是一个用 JavaScript/TypeScript 编写负载测试脚本的开源压测工具；它把并发模型和 SLO 断言都写成代码，运行结束后直接返回非零退出码，因此能在 CI 里自动判定性能回归。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nk6 把性能测试从「打开 GUI 拖拽录制、跑完导出一份没人细看的报表」变成一段可以 review、可以进入版本库的脚本。请求逻辑用 JavaScript/TypeScript 写，并发模型用执行器（executors）描述——恒定 VU、恒定到达率、阶梯加压、按阶段 ramp，比传统线程组更接近真实流量形态。\n\n更关键的是 thresholds：在脚本里直接声明 SLO，比如 `p(95)<500` 或失败率低于 1%，跑完 k6 自己判定通过与否并给出非零退出码。CI 里不需要人肉看报告，性能回归就能卡住合并。\n\n它编译成单个 Go 二进制，不需要 JVM，也不需要装 Node 运行时，容器镜像小、起停快，一台机器能发出的负载相当可观，在流水线的临时 runner 上跑压力不大。\n\n## 怎么用上\n\n1. 安装：deb/rpm、brew、Docker 镜像 `grafana/k6`，或者直接下载二进制；\n2. 写 `script.js`：`export default function () {}` 里放请求，`export const options = {}` 里放 VU 数、时长、执行器与 thresholds；\n3. `k6 run script.js` 本地跑；\n4. 接指标：`-o experimental-prometheus-rw` 或 InfluxDB 输出，把结果并进现有看板；\n5. 接 CI：`docker run grafana/k6 run -` 或作为流水线步骤，靠退出码判定；\n6. 要更大压力时，走 k6 operator（Kubernetes 上自建分布式）或 Grafana Cloud k6（商业托管）；\n7. 已有抓包记录的话，用 HAR 转 k6 脚本的转换器起步，再人工清洗。\n\n## 注意什么\n\n- **不是 Node 环境**：npm 包不能直接 require，需要 esbuild/webpack 之类先打包成单文件；\n- **没有官方 GUI 录制器**：录制靠 HAR 转换或浏览器扩展，转换出的脚本几乎一定要手工清理——鉴权 token、动态参数、关联提取都得自己补；\n- **分布式压测不自带**：开源版没有集群编排，要么在 K8s 上维护 k6 operator，要么买 Grafana Cloud k6；\n- **结果分析依赖外部**：单机终端 summary 信息有限，严肃分析基本都要配 Prometheus/Grafana 或 InfluxDB；\n- **单机能力有上限**：压高并发前确认文件描述符、端口回收等系统参数，否则瓶颈在压测机自身；\n- **协议覆盖不如 JMeter**：JMS、LDAP 等企业协议和庞大的插件生态没有对等替代；\n- **许可证是 AGPL-3.0**：把 k6 嵌进对外分发的商业产品前，先过一遍法务。\n\n价格与额度方面以官网为准，本文不写具体数字。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "k6 开源版免费，采用 AGPL-3.0 许可证；Grafana Cloud k6 为商业托管服务，按用量计费，具体价格与免费额度以官网为准",
+   "deployment": "hybrid",
+   "features": [
+    "JS/TS 脚本化压测",
+    "thresholds SLO 断言",
+    "执行器并发模型",
+    "HTTP/gRPC/WebSocket 多协议",
+    "Prometheus/Grafana 原生输出",
+    "CI 退出码门禁"
+   ],
+   "pros": [
+    "脚本即代码：JS/TS 编写，可进 Git、可 code review、可抽公共函数库复用",
+    "thresholds 把 SLO 写成断言，不达标返回非零退出码，天然适配 CI 门禁",
+    "单个 Go 二进制，无需 JVM 与 Node 运行时，容器镜像小、起停快、资源占用低",
+    "执行器支持恒定 VU、恒定到达率、ramp 等多种并发模型，比线程组更贴近真实流量",
+    "原生输出 Prometheus / InfluxDB / Grafana Cloud，指标可直接并进现有可观测体系",
+    "协议覆盖 HTTP/1.1、HTTP/2、WebSocket、gRPC，浏览器场景另有 browser 模块"
+   ],
+   "cons": [
+    "没有内置 GUI 录制器与脚本生成器，非研发背景的测试人员上手曲线陡",
+    "不是 Node 运行时，npm 依赖需要 esbuild/webpack 预打包才能用",
+    "开源版不带分布式编排，多机压测要自维护 k6 operator 或改用商业云",
+    "结果分析依赖外部时序库与看板，单机终端 summary 能提供的信息有限",
+    "HAR 转换或录制得到的脚本通常需要大量人工清洗（鉴权、动态参数、关联）",
+    "JMeter 插件生态覆盖的部分企业协议与场景在 k6 上没有对等方案；AGPL-3.0 嵌入商用需评估"
+   ],
+   "best_for": [
+    "研发/测试团队把性能回归接进 CI/CD，做接口级基准与合入门禁",
+    "对 API、微服务、网关做 HTTP/gRPC/WebSocket 压测，并要求脚本可版本管理",
+    "已有 Prometheus + Grafana 体系，希望压测指标直接并入同一套看板"
+   ],
+   "not_for": [
+    "只想点几下录制回放、不打算写代码的手工测试场景",
+    "存量压测资产重度依赖 JMeter 插件或 JMS/LDAP 等协议的团队",
+    "需要快速拉起多机分布式压测、又不愿维护 Kubernetes 且不接受商业云的环境"
+   ],
+   "editor_score": 88.0,
+   "verdict": "worth_trying",
+   "tested_at": "2026-12-08",
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": 3,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "locust",
+   "name": "Locust",
+   "vendor": "Locust",
+   "website_url": "https://locust.io",
+   "repo_url": "https://github.com/locustio/locust",
+   "logo_url": null,
+   "category_key": "performance",
+   "summary_zh": "用 Python 类和方法描述用户行为的开源压测工具，脚本就是可调试的普通代码，再靠 master/worker 分布式发压，适合已有 Python 技术栈的团队做接口压测与 CI 性能回归。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nLocust 是一个用 Python 描述用户行为的开源负载测试工具。传统压测工具往往要求你学一套专用 DSL，或者用录制器生成脚本，一旦要构造带状态的业务流程（先登录拿 token、按用户维度做数据隔离、把上一步的返回值传入下一步请求），脚本就会变得很别扭。Locust 的做法很直接：写一个继承 User 的类，把请求放进带 @task 装饰器的方法里，循环、分支、随机、异常处理全都用普通 Python 控制。压测脚本因此成为一段可断点调试、可复用、可单元测试的代码。并发模型基于 gevent 协程，一个进程能挂起大量虚拟用户；横向扩展靠 master/worker 多进程、多机分发完成。\n\n## 怎么用上\n\npip 安装后写 locustfile.py，定义 HttpUser（或自定义 client），用 @task 标注任务，用 wait_time 控制思考时间。本地调试直接 `locust -f locustfile.py` 打开 Web UI，能看 RPS、响应时间分位、失败率的实时曲线，也能在页面上临时调整用户数和 spawn rate。正式压测拆成 master 和若干 worker：master 只做调度和汇总，worker 真正发压，可以分布到多台机器上。CI 里用 `--headless -u/-r/-t` 跑固定时长，配 `--csv` 导出结果或 `--html` 出报告，把阈值判断写进外层脚本做性能回归门禁。需要非 HTTP 协议时，实现自己的 client 在 User 类里替换即可。\n\n## 注意什么\n\nLocust 只负责发压和采集，不负责存历史结果、不负责对比基线，也没有开箱告警。想做长期观测，一般要通过 event hooks 把 stats 打到 Prometheus/InfluxDB，再自己配 Grafana 看板。它没有录制器，脚本全靠手写，团队里没人熟悉 Python 的话上手成本不低；脚本自身的 bug 会直接污染压测结论，所以脚本本身也要 review。压测机自身的资源要盯住：worker 数量、文件描述符上限、连接池设置，往往会先于被测服务成为瓶颈。另外这是纯自托管工具，没有官方托管服务，分布式集群的编排、机器回收、结果归档都得自己搭。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "开源免费（MIT 许可证），无官方付费版本；如需托管服务或商业支持以官网为准",
+   "deployment": "self_hosted",
+   "features": [
+    "Python 脚本定义用户行为",
+    "master/worker 分布式发压",
+    "Web UI 实时 RPS 与分位延迟",
+    "headless / CSV / HTML 报告",
+    "事件钩子对接监控",
+    "自定义协议 client"
+   ],
+   "pros": [
+    "压测脚本就是普通 Python 代码，可复用现有库、可本地调试、可纳入代码评审",
+    "master/worker 模式天然支持多进程多机分布式发压，master 不参与发压，汇总开销小",
+    "Web UI 实时展示 RPS、响应时间分位与失败率，压测过程中能动态调整用户数和 spawn rate",
+    "提供 headless、CSV、HTML 输出和事件钩子，容易接入 CI 门禁和 Prometheus/Grafana 监控",
+    "协议可扩展：实现自定义 client 即可压测非 HTTP 服务，不必等官方支持",
+    "开源可改，遇到统计口径或调度问题可以直接读源码定位"
+   ],
+   "cons": [
+    "没有录制器或脚本生成器，零代码上手这条路走不通，全部要手写",
+    "单进程并发受 Python 运行时与协程模型限制，高压力场景必须自己规划多 worker、多机的机器编排",
+    "不内置历史结果存储、基线对比和告警，长期性能趋势要自建数据链路",
+    "分布式集群的部署、扩缩容、结果归档全靠自运维，没有官方托管形态",
+    "脚本质量高度依赖编写者的 Python 水平，写错的压测脚本不易被发现",
+    "默认统计粒度对细分接口的归因有限，需要靠自定义 name 或事件钩子补齐"
+   ],
+   "best_for": [
+    "已有 Python 技术栈、希望压测脚本和业务代码共用工具链的团队",
+    "需要构造带登录态、数据依赖、分支逻辑的复杂业务流程压测",
+    "把性能回归接入 CI，按固定并发/时长跑并做阈值判断",
+    "需要自定义协议或特殊客户端行为的压测场景"
+   ],
+   "not_for": [
+    "希望录制回放、零代码上手的产品或运营侧同学",
+    "需要开箱即用的托管压测集群、历史报告对比和团队协作看板的场景",
+    "只想快速对单个 URL 打一发、不打算写代码做维护的临时验证"
+   ],
+   "editor_score": 86.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "bruno",
+   "name": "Bruno",
+   "vendor": "Bruno",
+   "website_url": "https://www.usebruno.com",
+   "repo_url": "https://github.com/usebruno/bruno",
+   "logo_url": null,
+   "category_key": "api_testing",
+   "summary_zh": "把 API 集合保存为本地纯文本文件的开源 API 客户端，让接口调试资产像代码一样提交到 Git、参与代码评审，并能通过 CLI 在 CI 中运行断言。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n多数 API 客户端把集合、环境变量和脚本存在厂商云端账号里。带来的麻烦很具体：接口资产和业务代码分居两地、改动没有 diff 也没有评审记录、内网或隔离环境根本连不上、请求和密钥要经过第三方服务器。Bruno 的做法是把一个集合对应到本地一个目录，每个请求、每套环境、每段脚本都落成可读的纯文本文件。于是集合可以 git commit、可以开 PR、可以 blame 到人，离线也能干活，请求不出本机。\n\n## 怎么用上\n\n下载桌面端（Windows / macOS / Linux），新建集合时指向一个本地目录，推荐直接放在已有业务仓库的子目录下，和代码同仓同分支。迁移成本不高：内置从 Postman、OpenAPI、Insomnia 导入的入口，导入后建议人工过一遍脚本和变量，因为不同工具的脚本 API 不完全对齐。接着把环境变量拆成两份，普通变量进仓库共享，密钥类的留在本地或走环境变量注入，不要提交。测试逻辑写在请求的 post-response 脚本里，用断言判断状态码和字段；本地跑通后，在 CI 里用命令行运行器执行整个集合，把接口回归挂到流水线上。\n\n## 注意什么\n\n协作模型是 Git，不是实时协同。两个人同时改同一个请求，冲突要靠文本合并解决，这在小团队顺手，在几十人共享一套集合时就会成为负担。客户端的功能深度和界面打磨与成熟商业产品仍有差距，遇到冷门认证方式、特殊协议或复杂证书场景，先做一次验证再决定是否整体迁移。密钥管理靠纪律加环境变量，工具本身不会替你兜底，误提交的 secret 要当作已泄露处理。项目迭代节奏快，团队升级前最好锁定版本并在 CI 中固定 CLI 版本，避免脚本行为随版本漂移。此外，实时协作、审计日志、单点登录这类组织级能力通常落在付费或云端方案里，选型时按自己的合规要求单独确认。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "核心客户端开源免费（许可以仓库 LICENSE 文件为准）；团队协作 / 云端等付费方案及其价格以官网为准。",
+   "deployment": "self_hosted",
+   "features": [
+    "纯文本集合文件（Git 友好）",
+    "离线优先、本地存储",
+    "环境变量与密钥分离",
+    "JavaScript 脚本与断言",
+    "命令行集合运行器（CI 集成）",
+    "Postman / OpenAPI / Insomnia 导入"
+   ],
+   "pros": [
+    "集合以纯文本文件存放在本地目录，可 git diff、可 code review、可回滚，接口改动进入正常研发流程",
+    "离线优先，无需登录账号即可使用；请求与密钥不经过第三方服务器，适合内网和隔离环境",
+    "内置断言与脚本（pre-request / post-response），配合命令行运行器可在 CI 中跑接口回归",
+    "提供从 Postman、OpenAPI、Insomnia 的导入路径，降低原有集合的迁移成本",
+    "开源可审计，跨平台桌面端覆盖 Windows / macOS / Linux"
+   ],
+   "cons": [
+    "协作依赖 Git，缺少实时多人协同编辑；多人同时修改同一请求时冲突需要手工文本合并",
+    "生态与功能深度不及成熟商业客户端，冷门认证方式、特殊协议支持和第三方集成需逐项验证",
+    "不提供与商业产品同等成熟的 API 文档托管、Mock 服务和线上监控一体化能力",
+    "组织级能力（单点登录、审计日志、集中密钥管理）多依赖付费或云端方案，需单独评估",
+    "迭代节奏快，脚本 API 与 CLI 行为可能随版本变化，团队需锁定版本后再升级"
+   ],
+   "best_for": [
+    "希望把 API 集合与业务代码同仓管理、走 PR 评审的研发团队",
+    "内网、隔离环境或对数据出境敏感的金融、政企类项目",
+    "需要把接口断言接入 CI 流水线、做轻量接口回归的测试工程师"
+   ],
+   "not_for": [
+    "需要多人实时协作编辑同一集合、并有非技术成员参与的大型组织",
+    "依赖 Mock 服务、API 文档门户、线上监控一体化平台的重度 API 设计团队",
+    "深度绑定 Postman 生态（公开 workspace、插件体系、既有 CI 脚本）且迁移收益不明显的团队"
+   ],
+   "editor_score": 85.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "semgrep",
+   "name": "Semgrep",
+   "vendor": "Semgrep",
+   "website_url": "https://semgrep.dev",
+   "repo_url": "https://github.com/semgrep/semgrep",
+   "logo_url": null,
+   "category_key": "security",
+   "summary_zh": "Semgrep 是一款用 YAML 规则驱动的多语言静态代码扫描工具，让团队把安全漏洞模式和内部编码规范写成可评审、可版本化的规则，在本地和 CI 里快速跑起来。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n传统 SAST 工具的问题在于规则是黑盒：误报解释不清，想加一条团队内部的「禁止这样写」规则往往要找厂商。Semgrep 把规则变成一份可读的 YAML 文件，用类似代码的语法结构去匹配代码模式，工程师能自己写、自己 review、自己进 Git 管版本。它同时覆盖两类需求：安全侧查注入、硬编码凭证、危险反序列化等已知模式；工程侧查内部框架的废弃 API、日志打印敏感字段、错误的错误处理写法。因为不需要完整构建就能扫描多数语言，接入成本明显低于需要编译数据库的方案。\n\n## 怎么用上\n\n安装走包管理器或 pip 即可，本地先跑 `semgrep --config auto` 看一遍默认规则集的命中情况，作为基线评估。真正落地建议分三步：第一步挑选官方规则注册表里与你们技术栈相关的子集，而不是全量开启；第二步把团队踩过的坑写成自有规则，放在仓库里随代码评审；第三步接进 CI，用 `semgrep ci` 或普通 scan 输出 SARIF / JSON，交给代码扫描平台或自己的流水线做阻断或告警。规则里可以用 `patterns`、`pattern-either`、`metavariable-pattern` 组合条件，用 `paths` 限定目录，用 `nosemgrep` 注释在代码行上做单点豁免——豁免要留原因，否则半年后就没人知道为什么关掉。\n\n## 注意什么\n\n开源引擎的分析粒度以单文件为主，跨文件、跨函数的污点追踪能力在商业版里，评估时要拿你们的真实代码验证漏报，而不是只看 demo。误报率高度依赖规则质量，直接开全量规则集通常噪音很大，需要按目录、按语言收敛。规则写错会静默漏报，这是最危险的情形，所以每条自有规则都应配正例和反例样本，纳入测试。扫描范围要排除生成代码、第三方 vendored 目录和构建产物，否则结果无法收敛。另外它不等同于编译器级语义分析，对类型推断和运行时行为的判断有限，不能替代模糊测试或运行时防护。最后，把结果接进 PR 时先跑观察模式一段时间再设阻断，避免上线第一天就卡住所有合并。",
+   "description_md_en": null,
+   "pricing_model": "freemium",
+   "price_note": "开源引擎可免费自部署使用；商业平台按团队规模与扫描代码量分档报价，具体价格以官网为准。",
+   "deployment": "hybrid",
+   "features": [
+    "YAML 自定义规则",
+    "多语言静态扫描",
+    "污点模式匹配",
+    "SARIF/JSON 输出",
+    "CI/CD 与 PR 集成",
+    "行级豁免注释"
+   ],
+   "pros": [
+    "规则用 YAML 表达，语法贴近代码结构，工程师可自行编写、评审并纳入版本管理，不依赖厂商排期",
+    "支持多种主流语言，多数场景无需完整构建即可扫描，CI 接入成本低",
+    "开源引擎可离线自部署，代码不出内网，适合有合规要求的团队",
+    "输出 SARIF / JSON，容易对接现有流水线与代码扫描平台",
+    "支持单点豁免注释，便于对确认的误报做可追溯的抑制"
+   ],
+   "cons": [
+    "开源版以单文件分析为主，跨文件数据流追踪在商业版，深层漏报需要实测评估",
+    "默认规则集直接全量开启时噪音偏大，需要按技术栈和目录做裁剪与调优",
+    "自有规则写错会静默漏报，缺少配套测试时风险不易察觉",
+    "规则编写有一定学习曲线，复杂条件组合的可读性会下降",
+    "不是编译器级语义分析，对类型推断和运行时行为的判断有限",
+    "部分语言与框架的规则覆盖深度不均，冷门技术栈需自行补规则"
+   ],
+   "best_for": [
+    "希望把内部编码规范与历史踩坑沉淀成可执行规则的研发团队",
+    "需要在 CI 中低成本加入安全与代码质量门禁的项目",
+    "代码不能出内网、要求自部署扫描的开源引擎使用场景"
+   ],
+   "not_for": [
+    "期望开箱即用、零规则维护就获得低误报结果的团队",
+    "需要强跨文件污点追踪与深度语义分析的高安全等级场景",
+    "不做规则调优与结果收敛、只想要一个扫描数字的合规打勾需求"
+   ],
+   "editor_score": 85.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "playwright-mcp",
+   "name": "Playwright MCP",
+   "vendor": "Microsoft",
+   "website_url": "https://github.com/microsoft/playwright-mcp",
+   "repo_url": "https://github.com/microsoft/playwright-mcp",
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "把浏览器包装成大模型可调用的工具集：通过无障碍树快照按引用定位元素，让 AI 直接完成导航、点击、输入等页面操作。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nPlaywright MCP 是微软维护的 MCP（Model Context Protocol）服务器，把 Playwright 的浏览器控制能力包装成一组标准工具交给大模型调用。过去让 AI「操作网页」多靠截图加坐标点击，模型得猜像素位置，页面一改布局就失效；这个项目改为读取页面的无障碍树（accessibility tree），返回带引用的结构化节点，模型按 ref 定位元素再执行点击、输入、导航。好处是动作可复现、上下文消耗通常比逐帧截图低、失败时更容易判断是选择器问题还是模型判断问题。对测试工程师来说，它更像给 AI 装了一双手：做探索性操作、复现缺陷步骤、把自然语言描述的流程转成可执行的浏览器动作序列。\n\n## 怎么用上\n\n需要 Node.js 环境，一般用 npx 直接拉起 stdio 服务，然后在 MCP 客户端（Claude Desktop、VS Code 中的 Copilot、Cursor 等）配置里登记启动命令即可，不需要单独部署服务器。可选参数决定用 Chromium、Firefox 还是 WebKit、有头还是无头、是否复用持久化用户目录（用于保留登录态）、是否只暴露部分工具集。接好之后对模型说「打开这个页面，登录后把订单导出流程走一遍」，它会依次调用导航、快照、点击、输入、截图等工具。建议先用有头模式看它每一步在做什么，确认动作序列符合预期后再切无头。\n\n## 注意什么\n\nMCP 规范与工具 schema 仍在演进，客户端配置格式、工具名和行为会随版本变化，锁版本比追最新更省事。无障碍树在复杂页面上体积很大，容易挤占上下文，长页面要配合限定范围或分步快照。它不是测试框架：没有断言、报告、并行分片和 CI 集成，生成的流程要回落到 Playwright 测试代码里才有回归价值。持久化 profile 里存着真实登录态，不要放生产账号。最后，它把在本机浏览器里自由操作的能力交给了模型，涉及内网系统或敏感数据时应在隔离环境运行。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "开源免费，具体许可与依赖版本以 GitHub 仓库为准",
+   "deployment": "self_hosted",
+   "features": [
+    "无障碍树快照与元素 ref 定位",
+    "导航/点击/输入/按键等浏览器工具集",
+    "多浏览器与有头无头切换",
+    "持久化 profile 保留登录态",
+    "截图与网络请求检查",
+    "stdio 方式接入 MCP 客户端"
+   ],
+   "pros": [
+    "基于无障碍树快照返回带 ref 的结构化节点，元素定位比截图加坐标点击稳定，失败时容易归因",
+    "由微软 Playwright 团队维护，与 Playwright 浏览器驱动同源，支持 Chromium、Firefox、WebKit",
+    "通过 npx 以 stdio 方式接入任意 MCP 客户端，无需部署服务端，几分钟可跑通第一条流程",
+    "内置截图、网络请求查看等工具，模型执行完动作后能自行核对页面状态",
+    "支持有头/无头切换和持久化 profile，便于观察调试与保留登录态"
+   ],
+   "cons": [
+    "MCP 协议和工具 schema 仍在快速变动，客户端配置与工具名常需跟着改，升级有踩坑成本",
+    "复杂页面的无障碍树体积大，会显著占用模型上下文，长表单或富交互页面需要额外裁剪策略",
+    "本身不是测试框架：缺少断言、报告、并行分片与 CI 集成，产物仍需回写成 Playwright 用例",
+    "登录、验证码、多标签页等场景需要手动配置 profile 或存储状态，开箱体验不算顺畅",
+    "把本机浏览器的操作权交给模型，权限边界和企业内网数据合规需要自行兜底"
+   ],
+   "best_for": [
+    "想让大模型直接操作网页完成探索性测试、缺陷复现步骤录制的测试工程师",
+    "在 Claude Desktop、Cursor、VS Code 等 MCP 客户端里搭建浏览器 Agent 的研发",
+    "把自然语言描述的交互流程快速转成 Playwright 脚本草稿的自动化团队"
+   ],
+   "not_for": [
+    "需要大规模并行回归、稳定报告和长期维护用例集成的 CI 流水线",
+    "像素级视觉回归、性能压测等超出浏览器操作范畴的场景",
+    "对数据边界敏感、不允许模型接触真实登录态与内网系统的团队"
+   ],
+   "editor_score": 84.0,
+   "verdict": "worth_trying",
+   "tested_at": "2026-12-08",
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": 1,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "promptfoo",
+   "name": "Promptfoo",
+   "vendor": "Promptfoo",
+   "website_url": "https://github.com/promptfoo/promptfoo",
+   "repo_url": "https://github.com/promptfoo/promptfoo",
+   "logo_url": null,
+   "category_key": "llm_eval",
+   "summary_zh": "用一份 YAML 声明提示词、模型和断言，一条命令跑完批量评测与红队扫描，把「这个回答感觉更好」变成 CI 里可对比、可回归的数值结果。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n提示词改一个字，输出可能全变；没有回归测试就只能靠人工抽查，而且抽查结论无法沉淀。Promptfoo 把「提示词 + 模型 + 输入用例 + 断言」写成一份 YAML 配置，一条命令批量跑完，输出每条用例的通过/失败、耗时、token 成本和逐条 diff。断言分两类：确定性规则（包含、正则、JSON 结构、相似度、成本与延迟阈值）和模型打分（用 LLM 当裁判做 rubric 评分）。它同时带红队扫描：按插件集生成对抗输入，检查越狱、提示词注入、敏感信息泄露等风险面。核心价值是把主观判断变成可版本化、可在流水线里卡住合并的对比数据。\n\n## 怎么用上\n\n需要 Node.js 环境，`npm install -g promptfoo` 或直接用 npx 免安装。`promptfoo init` 生成 promptfooconfig.yaml：prompts 里放提示词模板，providers 里挂模型（官方云 API、Bedrock、Azure、本地 Ollama、自定义 HTTP/JS/Python provider 都可以），tests 里写输入与断言。`promptfoo eval` 跑评测，`promptfoo view` 起本地页面看对比表和逐条输出。配置稳定后把 eval 命令塞进 GitHub Actions 或任意 CI，设置失败阈值让回归失败直接挂掉流水线；红队用 `promptfoo redteam` 相关子命令初始化并运行，报告同样在本地查看。需要多人共享报告或托管服务时再去看官方企业版。\n\n## 注意什么\n\nYAML 会随用例数量迅速膨胀，几百条之后建议按场景拆成多个配置文件。模型裁判类断言本身有随机性且要额外花 token，不要把它当唯一门槛，最好与确定性断言搭配，并对同一用例做多次采样。红队命中的结果需要人工判断真伪，扫描覆盖率不等于安全性。工具以本地 CLI 和本地报告为主，团队级的历史趋势、权限管理和共享看板要额外投入或走商业版本。评测结论对模型版本和采样参数敏感，务必固定模型快照与 temperature，并把配置纳入版本管理。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "开源核心免费（MIT 许可），商业/企业版具体价格与额度以官网为准",
+   "deployment": "self_hosted",
+   "features": [
+    "YAML 声明式断言评测",
+    "多模型/多 provider 对比",
+    "LLM 裁判打分与相似度断言",
+    "红队与提示词注入扫描",
+    "CI 集成与本地 Web 报告",
+    "自定义 JS/Python provider 与断言"
+   ],
+   "pros": [
+    "配置即测试：promptfooconfig.yaml 能跟提示词一起进 Git，评测变更可做 code review",
+    "断言类型覆盖确定性规则、相似度、成本/延迟阈值和模型打分，不必自己从零搭评测框架",
+    "provider 抽象层覆盖主流云 API、Bedrock/Azure、本地 Ollama 和自定义 JS/Python provider，换模型基本只改一行",
+    "内置红队插件集（越狱、提示词注入、敏感信息泄露等），评测与安全扫描共用一套配置和报告",
+    "本地 Web 视图能对比多次运行结果，逐条看输出差异、耗时和 token 成本",
+    "MIT 许可、可完全离线运行，评测数据不出本机"
+   ],
+   "cons": [
+    "YAML 随用例增长可读性下降，复杂判定逻辑最终要塞进 JS/Python 断言，还是得写代码",
+    "模型裁判类断言有随机性和额外 token 开销，阈值调不好会误报或漏报",
+    "红队结果是候选线索而非结论，需要人工复核，容易被当成「扫过就安全」",
+    "以本地 CLI 和本地报告为主，团队级历史趋势、权限与共享看板要依赖企业版或自建",
+    "对非 Node 生态团队多一层运行时依赖；报告界面的打磨程度不及成熟商业评测平台"
+   ],
+   "best_for": [
+    "已在迭代提示词、需要回归测试防止改坏的 LLM 应用团队",
+    "要在多个模型或供应商之间做横向对比与选型",
+    "上线前做提示词注入、越狱等安全自查",
+    "希望把 LLM 评测接进 CI 流水线的工程团队"
+   ],
+   "not_for": [
+    "需要业务人员点选式标注、数据集管理和人工评分工作流的团队",
+    "完全不想碰命令行和配置文件的非工程使用者",
+    "要求开箱即用托管平台与合规审计报告的场景"
+   ],
+   "editor_score": 84.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "schemathesis",
+   "name": "Schemathesis",
+   "vendor": "Schemathesis",
+   "website_url": "https://github.com/schemathesis/schemathesis",
+   "repo_url": "https://github.com/schemathesis/schemathesis",
+   "logo_url": null,
+   "category_key": "api_testing",
+   "summary_zh": "读取 OpenAPI 或 GraphQL 模式自动生成并变异请求，替你跑出 5xx、响应违约和边界崩溃的接口测试工具。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n接口测试里最耗人力的不是写断言，而是凑数据：每个参数要覆盖合法值、空值、超长字符串、类型错配、边界数字，还要考虑参数之间的组合。Schemathesis 直接读取 OpenAPI 2/3 或 GraphQL schema，把每个 operation 展开成大量请求，底层交给 Hypothesis 做属性测试（property-based testing），持续生成并变异输入。它主要检查三件事：服务器是否吐出 5xx、响应体是否符合 schema 声明、状态码是否落在文档列出的集合内。它替代的是手写边界用例和参数组合这类重复劳动，属于「写一次、跑很多次」的回归资产。\n\n## 怎么用上\n\n安装后即可用 CLI 起步，指向 schema 地址或本地文件，加上认证头和 base-url 就能跑。常用选项包括限制最大用例数、开启多 worker 并发、选择要启用的检查项。它支持直接指向 ASGI/WSGI 应用做进程内测试，不必先起服务；也能在 pytest 里通过 parametrize 把整个 schema 的用例挂进现有测试套件，与已有测试共用 fixture。CI 场景下输出 JUnit XML 供流水线解析，失败的请求可以存成 cassette 便于本地复现，CLI 打印的重放命令能直接贴回终端。自定义检查项可以通过 hook 注册，用来断言业务字段或响应时间。\n\n## 注意什么\n\n效果上限取决于 schema 质量：文档过时、字段声明宽松或缺失，会带来大量噪声和误报，需要先修文档或用过滤规则收敛。它不理解业务约束，例如金额上限、状态机顺序、资源必须先创建后引用，生成的「合法」数据经常触发业务层 400，需要自定义 strategy 或增加排除逻辑。有状态测试依赖 OpenAPI links 的完整度，文档写得粗糙时这部分基本退化。它是 Python 工具链，非 Python 团队只能用 CLI 形态，扩展能力受限。开源版本不提供托管看板和趋势报表，结果沉淀要自己接 CI 和日志系统。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "开源项目，核心功能免费；本文不列具体价格与商业条款，以仓库和官网为准。",
+   "deployment": "self_hosted",
+   "features": [
+    "OpenAPI/GraphQL 模式驱动用例生成",
+    "基于 Hypothesis 的属性测试与输入变异",
+    "响应状态码与 schema 一致性校验",
+    "pytest 集成与 CLI 批量执行",
+    "ASGI/WSGI 进程内测试",
+    "OpenAPI links 有状态测试"
+   ],
+   "pros": [
+    "从 OpenAPI/GraphQL schema 直接生成用例，省去手写参数组合和边界值",
+    "基于 Hypothesis 的属性测试，能自动变异输入并发现类型错配、空值、超长字符串引发的崩溃",
+    "内置响应校验：状态码不在文档集合、响应体不符合 schema、出现 5xx 都会报出",
+    "可作为 pytest 插件挂进现有测试套件，也能纯 CLI 在 CI 中跑并输出 JUnit XML",
+    "支持直接对 ASGI/WSGI 应用做进程内测试，无需先启动服务或准备网络环境",
+    "失败请求可保存为 cassette 并可打印重放命令，复现成本低"
+   ],
+   "cons": [
+    "强依赖 schema 质量，文档过时或声明宽松时误报明显，需要额外过滤和人工甄别",
+    "不理解业务规则（金额上下限、状态流转、资源依赖），生成的合法数据常触发业务 400 噪声",
+    "有状态测试依赖 OpenAPI links 的完整度，文档不全时基本用不上",
+    "Python 生态工具，非 Python 团队只能用 CLI，自定义检查和数据策略的扩展受限",
+    "开源版本没有托管看板与历史趋势，结果沉淀需自行接入 CI 与日志系统",
+    "选项和过滤器较多，配置不当会跑出海量无效用例，初期调参有学习成本"
+   ],
+   "best_for": [
+    "已有较完整 OpenAPI/GraphQL 文档，想把契约测试纳入 CI 持续回归的团队",
+    "需要覆盖边界值、畸形输入和异常组合，又不想手写大量数据构造代码的后端与测试工程师",
+    "用 pytest 维护接口测试套件、希望用少量代码扩展用例规模的 Python 项目"
+   ],
+   "not_for": [
+    "没有 schema 或文档严重滞后、接口靠口口相传的项目",
+    "以业务流程端到端编排、UI 或性能压测为主要目标的测试场景",
+    "非 Python 技术栈且需要深度定制生成策略与检查逻辑的团队"
+   ],
+   "editor_score": 84.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "applitools",
+   "name": "Applitools",
+   "vendor": "Applitools",
+   "website_url": "https://applitools.com",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "把 UI 截图比对从像素级升级为视觉 AI 判断，让视觉回归只在真正发生可见变化时失败，减少人工看图与误报。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nUI 自动化里最难维护的一环是断言。传统做法要么只断言 DOM 元素存在，要么做像素级截图比对：前者漏掉样式、布局、元素遮挡类问题，后者一遇到字体渲染差异、动态内容、抗锯齿就大面积误报，最后团队干脆把截图测试关掉。Applitools 的做法是用视觉 AI 对截图做结构化理解，区分「用户真正看得见的变化」和「渲染噪声」，并支持同一份基线在多种浏览器、视口、设备上比对，把跨环境 UI 一致性检查的工作量压下来。它不替代你的测试框架，而是补上断言这一层。\n\n## 怎么用上\n\n在已有的 Selenium / Cypress / Playwright / WebdriverIO / Appium / Storybook 用例里接入对应 SDK，把原来截图断言的位置换成一次视觉校验调用；首次运行生成基线，人工确认后入库。之后每次 CI 运行上传截图与基线比对，差异在报告里高亮呈现，并给出差异区域定位。跨浏览器场景可以借助它的渲染网格一次性拿到多环境结果，不必自己维护多套浏览器农场做截图。接入成本主要不在代码，而在两件事：哪些页面值得做视觉断言、动态区域如何标注忽略。建议先从设计系统、组件库、核心交易路径开始，而不是全站铺开。\n\n## 注意什么\n\n- 计费与校验点数量相关，用例规模大时要先算清楚一次全量回归会产生多少校验点，否则成本会随用例数线性上升。免费额度适合验证可行性，不适合长期跑全量回归。\n- 动态内容（时间戳、广告位、随机推荐、动画、A/B 实验）必须配置忽略或浮动区域，否则误报照旧；这部分工作不会因为换成 AI 比对就消失。\n- 视觉断言只覆盖「看得见」的问题，业务逻辑、接口契约、性能仍要靠其他测试层兜底。\n- 基线本身是需要治理的资产：谁有权批准基线变更、UI 改版时如何批量更新，团队要提前定规则，否则基线会变成新的技术债。\n- 内网/离线环境的部署选项与能力边界需与厂商确认，不要假设和 SaaS 版完全一致。\n- 原生 App 场景依赖 Appium 等链路，稳定性最终取决于你自己的设备农场。",
+   "description_md_en": null,
+   "pricing_model": "freemium",
+   "price_note": "官网提供免费额度（校验点有限），付费按校验点/并发等维度计费，具体价格与档位以官网为准",
+   "deployment": "hybrid",
+   "features": [
+    "视觉 AI 差异比对",
+    "跨浏览器渲染网格",
+    "多框架 SDK 接入",
+    "基线管理与变更审批",
+    "差异高亮与根因定位",
+    "CI/CD 集成"
+   ],
+   "pros": [
+    "视觉 AI 比对能过滤字体渲染、抗锯齿等噪声，明显降低截图测试的误报率",
+    "同一份基线可在多浏览器、多视口、多设备上比对，省掉自建多环境截图流水线",
+    "SDK 覆盖 Selenium、Cypress、Playwright、WebdriverIO、Appium、Storybook 等主流链路，接入改动小",
+    "报告带差异高亮与根因定位，UI 变更评审时非测试人员也能看懂",
+    "与 CI/CD 和常见测试管理工具集成，可作为流水线中的一个校验步骤"
+   ],
+   "cons": [
+    "按校验点计费，用例规模扩大后成本增长明显，需要提前做用量估算",
+    "动态区域、动画、A/B 实验仍需手工配置忽略规则，前期调参成本不低",
+    "基线治理（谁批准变更、改版时如何批量更新）缺乏强制约束，容易积累技术债",
+    "只覆盖视觉层，逻辑错误、接口契约、性能问题完全管不到",
+    "内网或离线场景的部署能力与 SaaS 版存在差异，需逐项确认",
+    "本质是商业 SaaS 依赖，关键回归链路对外部服务可用性敏感"
+   ],
+   "best_for": [
+    "已有 Selenium/Playwright/Cypress 套件，想补上视觉断言层的 Web 团队",
+    "设计系统、组件库、多端 UI 一致性的回归检查",
+    "多浏览器/多视口兼容性验证，尤其是样式与布局类缺陷",
+    "UI 改版频繁、需要可读差异报告供设计与产品评审的团队"
+   ],
+   "not_for": [
+    "以 API、后端逻辑、性能为主的测试体系，视觉层需求很弱",
+    "完全离线内网且预算受限、无法接受商业授权的小团队",
+    "一次性脚本或页面极少变化的项目，投入产出比不划算",
+    "希望用单一工具覆盖功能、接口、性能全部测试层的场景"
+   ],
+   "editor_score": 82.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "deepeval",
+   "name": "DeepEval",
+   "vendor": "Confident AI",
+   "website_url": "https://github.com/confident-ai/deepeval",
+   "repo_url": "https://github.com/confident-ai/deepeval",
+   "logo_url": null,
+   "category_key": "llm_eval",
+   "summary_zh": "把大模型应用的输出质量写成 pytest 断言，让 RAG 与 LLM 应用的评测从一次性脚本变成能进 CI 的回归测试。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n大模型应用的输出没有「等于某个值」这种确定性判断，回归测试很难写。DeepEval 把评测组织成 pytest 用例：构造 LLMTestCase（输入、实际输出、检索上下文、期望输出），用内置指标打分并 assert，评测就从一次性脚本变成可以进 CI 的测试套件。它内置了 RAG 链路的忠实度、答案相关性、上下文精确率与召回率等指标，也覆盖幻觉、毒性、偏见等方向；还能用 G-Eval 通过自然语言描述评分标准来生成自定义指标，业务口径不必自己写打分逻辑。此外提供合成数据集生成，缓解「没有标注数据、不知从哪开始」的冷启动问题。\n\n## 怎么用上\n安装后在 conftest.py 里配置裁判模型（云端 API 或本地 vLLM/Ollama 端点均可），然后写 test_xxx.py，用 assert_test 或普通 assert 断言指标阈值，直接 pytest 运行；失败用例会在输出里给出评分理由，便于判断是模型问题还是 prompt 问题。接 CI 时把凭证放进 secrets，阈值按业务容忍度设置。若需要可视化报表和版本间对比，可以再接 Confident AI 云端平台；不接云端，本地库同样能独立使用。\n\n## 注意什么\n所有指标本质都是 LLM-as-judge，分数存在波动，阈值必须在自己的数据上校准，别照抄别处的经验值；换裁判模型后历史分数不可直接横向比较。每次评测都会调用裁判模型，成本和耗时随用例数线性增长，回归集上千后需要自己做并发、缓存或分层抽样。项目迭代较快，指标名和参数偶有破坏性变更，建议锁版本并在升级时重跑基线。另外它只覆盖 LLM 相关场景，传统接口测试仍需其他工具。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "开源库免费（许可证以仓库 LICENSE 为准）；Confident AI 云端平台为另购订阅，具体价格以官网为准",
+   "deployment": "hybrid",
+   "features": [
+    "pytest 风格断言",
+    "RAG 指标（忠实度/相关性/上下文召回）",
+    "G-Eval 自定义指标",
+    "幻觉与安全检测",
+    "合成测试集生成",
+    "CI 集成与评测报告"
+   ],
+   "pros": [
+    "pytest 原生风格，评测用例与单测放在一起，接 GitHub Actions 等 CI 改动很小",
+    "内置 RAG 相关指标（忠实度、答案相关性、上下文精确率/召回率）与幻觉检测，开箱可用",
+    "G-Eval 支持用自然语言定义评分标准生成自定义指标，业务口径无需自研打分逻辑",
+    "支持本地或自托管的裁判模型端点，敏感数据可以不出内网",
+    "附带合成数据集生成，冷启动阶段能快速攒出评测集",
+    "输出包含评分理由，失败用例便于定位是检索问题还是生成问题"
+   ],
+   "cons": [
+    "分数由裁判模型给出，同一用例多次运行会有波动，绝对阈值不可跨项目复用",
+    "每条用例都要调用裁判模型，规模上去后成本与耗时明显，需自建并发与缓存",
+    "版本迭代快，指标命名与参数时有破坏性变更，升级要重跑基线",
+    "偏重 LLM 应用场景，传统接口与纯函数测试仍需其他框架",
+    "报表与数据集管理的体验偏向云端平台，纯本地使用时可视化较弱",
+    "阈值调参有一定学习成本，团队需要先投入一轮标注或人工对齐"
+   ],
+   "best_for": [
+    "RAG 应用的检索与生成质量回归测试",
+    "LLM 应用上线前的 CI 质量门禁",
+    "切换模型或改写 prompt 后的效果对比",
+    "需要自托管裁判模型、数据不出内网的团队"
+   ],
+   "not_for": [
+    "与非 LLM 相关的传统后端接口与单元测试",
+    "还没有稳定评测集、也不愿投入标注人力的早期探索阶段",
+    "只需要一次性人工体验评估、不打算长期跑回归的场景"
+   ],
+   "editor_score": 82.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "owasp-zap",
+   "name": "OWASP ZAP",
+   "vendor": "OWASP",
+   "website_url": "https://www.zaproxy.org",
+   "repo_url": "https://github.com/zaproxy/zaproxy",
+   "logo_url": null,
+   "category_key": "security",
+   "summary_zh": "开源 Web 应用安全扫描器，能自动爬站检测常见漏洞，也能当拦截代理手动抓包改包，可接入流水线做安全回归。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nZAP（Zed Attack Proxy）是 OWASP 维护的开源 Web 应用安全工具，主要替团队做两件测试工程师日常最耗时的事。第一件是把站点爬一遍，按内置规则被动加主动探测 SQL 注入、XSS、路径穿越、缺失安全响应头、Cookie 属性不全这类常见问题。第二件是作为本地拦截代理，把浏览器或接口客户端的请求拦下来查看、修改、重放，用来验证越权、参数篡改、认证流程缺陷。对测试团队来说，它的价值在于把「上线前安全检查」变成可重复执行的流程，而不是每次都靠人肉点一遍。\n\n需要说清边界：ZAP 是 DAST（动态应用安全测试），只在运行态从外部观察，看不到源码，也不会替你判断业务逻辑漏洞。像「下单金额能不能改成负数」这类需要业务理解的场景，仍然要人来设计用例。\n\n## 怎么用上\n\n路径有三条。一是图形界面：装桌面版，把浏览器代理指向 ZAP，手动浏览一遍站点建立站点树，再跑主动扫描，适合第一次摸底。二是自动化：用 Docker 镜像或命令行以 daemon 模式启动，配合仓库自带的 baseline / full scan 脚本在流水线里跑，产出 HTML 或 JSON 报告作为构建制品。三是认证扫描：配置登录宏和会话管理，让扫描器带着已登录会话扫后台页面，这一步配置成本最高，但收益也最大。\n\n接入建议是先易后难：先把 baseline 扫描（以被动规则为主、不主动发包）挂到每日定时任务，观察一两周噪声水平，稳定后再对核心服务开主动扫描。扫描目标用测试或预发环境，别直接打生产。\n\n## 注意什么\n\n主动扫描会产生大量请求，对测试环境性能和日志有实际影响，对生产环境需谨慎并提前报备。检测结果的误报和漏报都不少，规则告警要人工复核，不要直接把原始报告当结论发给业务方。现代前端 SPA 大量靠 JS 渲染，传统爬虫抓不全路由，通常要配合 OpenAPI / GraphQL 导入或手动探索补全覆盖面。另外配置项繁多（扫描策略、上下文、认证、反 CSRF token 处理），团队里最好固定一人维护这套配置，否则容易出现「配了但没扫到」的假安全感。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "免费开源，无付费版本；具体许可证与发行版本以官网和代码仓库为准",
+   "deployment": "self_hosted",
+   "features": [
+    "动态应用安全扫描（DAST）",
+    "拦截代理与请求重放",
+    "主动 / 被动扫描规则",
+    "CI 流水线集成",
+    "OpenAPI / GraphQL 定义导入",
+    "认证会话扫描"
+   ],
+   "pros": [
+    "完全免费开源，无功能门槛和席位限制，可放心用于商业项目",
+    "同时提供图形界面手动渗透和 daemon/命令行自动化两种模式，脚本能直接进 CI",
+    "仓库自带 Docker 镜像与 baseline / full scan 脚本，接入流水线的前期成本低",
+    "由 OWASP 社区持续维护，规则库、插件与文档相对完整",
+    "支持导入 OpenAPI / SOAP / GraphQL 定义，弥补爬虫对纯接口服务覆盖不足的问题"
+   ],
+   "cons": [
+    "主动扫描对依赖 JS 渲染的 SPA 覆盖有限，路由和异步接口常需手动探索或导入定义来补",
+    "认证与会话管理配置复杂，配错时扫描器会停在登录页，产出大量无效告警",
+    "误报偏多，结果必须人工复核，不适合把原始报告直接交给业务方或管理层",
+    "主动扫描请求量大，对测试环境性能和日志系统有明显干扰",
+    "报告可读性与去重、趋势对比能力弱于商业 DAST 产品"
+   ],
+   "best_for": [
+    "希望把安全扫描纳入 CI/CD 流水线的研发与测试团队",
+    "手工渗透测试前的资产摸底与低门槛初筛",
+    "以 OpenAPI / GraphQL 为主的接口服务安全回归"
+   ],
+   "not_for": [
+    "需要厂商 SLA、合规报告模板和开箱即用交付物的商业审计场景",
+    "纯业务逻辑类漏洞的检测（越权之外的金额、库存、状态机等）",
+    "没有专人维护配置、只想点一下出结论的一次性使用场景"
+   ],
+   "editor_score": 82.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "ragas",
+   "name": "Ragas",
+   "vendor": "Exploding Gradients",
+   "website_url": "https://github.com/explodinggradients/ragas",
+   "repo_url": "https://github.com/explodinggradients/ragas",
+   "logo_url": null,
+   "category_key": "llm_eval",
+   "summary_zh": "把 RAG 的回答拆成检索召回质量与生成忠实度等可量化指标，用 LLM 当裁判自动打分，让团队在改 prompt 或换检索器后能对比前后差异。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nRAG 出问题时，团队往往分不清是检索没有召回正确段落，还是模型拿到了正确段落却没用上。Ragas 把这条链路拆成可分别打分的指标：context precision / context recall 看检索侧，faithfulness 判断回答是否被给出的上下文支撑（也就是幻觉检测），answer relevancy 判断回答是否答到问题上，noise sensitivity 看模型会不会被无关段落带偏，answer correctness 在有标准答案时做对照。评测方式很直接：把 question、contexts、answer、ground_truth 组成数据集，交给指标函数，由 LLM 作为裁判按评分规则打出 0–1 的分数，输出可落到 DataFrame 里做聚合与对比。\n\n## 怎么用上\n\npip 安装后构造 Dataset 对象，字段按所选指标要求填；用 evaluate() 批量执行，结果可直接接 pandas 做版本间对比，也可以包进 pytest 做 CI 门禁——比如 faithfulness 低于上个版本基线就失败。没有人工标注集时，用内置的测试集生成器从自己的文档合成问答对，先跑通链路再补真实样本。工程上常与 LangChain、LlamaIndex、Hugging Face datasets 配合使用，评测脚本和实验配置一起进仓库。务必把裁判模型名、版本、温度和指标 prompt 记录在实验配置里，否则历史分数无法比较。\n\n## 注意什么\n\nLLM 当裁判，分数不是绝对量，只能在相同裁判配置下横向比较；换裁判模型或改评分 prompt，之前的基线全部作废，需要重跑。每条样本要多次 LLM 调用，成本与耗时随指标数量和样本量近似线性上升，大集合建议分层抽样，并在 CI 里只跑固定的小子集。指标阈值没有行业通用值，需要在人工确认过「效果好」的版本上自建基线，别照搬文档示例数字。这个库迭代较快，API 与默认 prompt 有变动，生产使用要锁版本并保留回归脚本。中文场景下裁判模型对语义细节的判定需要自己抽样和人工评分对齐，不能直接用英文场景的结论。另外它只负责评测，不含检索或生成能力，也不是通用的模型评测平台。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "开源库免费（Apache 2.0 许可）；是否提供付费托管服务及具体价格以官网为准",
+   "deployment": "self_hosted",
+   "features": [
+    "faithfulness / answer relevancy 等生成侧指标",
+    "context precision / recall 等检索侧指标",
+    "LLM 作为裁判的自动打分",
+    "合成测试集生成",
+    "数据集批量评测与结果导出",
+    "与 LangChain、LlamaIndex、HF datasets 集成"
+   ],
+   "pros": [
+    "指标按检索侧与生成侧分开，能定位问题出在召回还是模型没用好上下文",
+    "纯 Python 库，评测脚本在你自己的环境里跑，数据不用外传，便于内网和私有化场景",
+    "自带测试集生成能力，冷启动阶段没有标注数据也能先建立可对比的基线",
+    "与 LangChain、LlamaIndex、Hugging Face datasets 可直接对接，接入现有流水线成本低",
+    "Apache 2.0 许可，商用和二次修改没有明显法务障碍"
+   ],
+   "cons": [
+    "LLM 作为裁判，分数受裁判模型和评分 prompt 影响大，跨批次、跨模型的可比性差",
+    "每个样本要多次 LLM 调用，大样本量下成本与耗时明显，必须抽样",
+    "指标合格线没有通用值，阈值需要团队自己在已验证版本上校准",
+    "版本迭代较快，API 与默认评分规则可能变动，升级前需要回归验证",
+    "中文等非英语语料上的判定质量需要自行抽样与人工评分对齐"
+   ],
+   "best_for": [
+    "RAG 应用迭代期的版本回归对比，例如换检索器、改 chunk 策略、调 prompt 后量化差异",
+    "上线前为幻觉率和上下文利用率设置可执行的 CI 门禁",
+    "需要在私有环境内完成评测、不希望把业务文档发到外部平台的团队"
+   ],
+   "not_for": [
+    "需要完全确定性、零调用成本打分的场景，例如纯规则或字符串匹配类断言",
+    "与 RAG 无关的通用模型能力评测（分类、纯生成、多模态基准）",
+    "没有稳定 LLM API 预算或不具备人工评分抽检能力的小团队"
+   ],
+   "editor_score": 82.0,
+   "verdict": "worth_trying",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "midscene-js",
+   "name": "Midscene.js",
+   "vendor": "字节跳动",
+   "website_url": "https://midscenejs.com",
+   "repo_url": "https://github.com/web-infra-dev/midscene",
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "用一句自然语言代替易碎选择器来操作和断言界面的开源 UI 自动化框架，可与 Playwright/Puppeteer 脚本混用。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n传统 UI 自动化依赖 CSS/XPath 选择器和固定等待，前端一改结构、组件换成 Canvas 或低代码渲染，脚本就大面积失败。Midscene.js 把「点击登录按钮」这类自然语言指令交给多模态大模型：模型看页面截图理解布局，再输出要操作的位置或答案。它在 Web（Playwright/Puppeteer）和 Android 场景下提供 aiAction、aiQuery、aiAssert、aiWaitFor 一组接口，把操作、取值、断言、等待都写成一句话，减少对 DOM 细节的依赖。\n\n## 怎么用上\n\n以 Web 为例，通过 npm 安装对应的 @midscene/web 包（Android 有单独的包），配置一个支持视觉输入的模型 API Key 或自建 VLM 端点，然后在已有 Playwright 脚本里插入 aiAction / aiQuery 即可，不必重写整套用例。也可以先装 Chrome 扩展，在 Playground 里手写指令试跑，确认可行后再导出成脚本或 YAML。运行结束会生成可视化报告，逐步记录截图、模型返回和耗时，便于定位是哪一步理解错了。\n\n## 注意什么\n\n每一步都要调用视觉大模型，token 成本和秒级延迟是硬开销，不适合高频回归或性能场景。输出具有不确定性，同一句指令可能走出不同路径，关键断言建议保留传统选择器或接口层校验兜底。识别效果强依赖模型能力，密集表格、小图标、动态浮层容易出错。页面截图会外发给模型服务，数据敏感项目需要评估合规，或改用自建模型。项目 API 迭代较快，升级前先看变更说明。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "框架本身开源免费；实际支出为所接入视觉大模型 API 的调用费用，具体以官网和模型厂商为准",
+   "deployment": "self_hosted",
+   "features": [
+    "自然语言操作与查询",
+    "AI 断言与智能等待",
+    "多模态视觉元素定位",
+    "Playwright/Puppeteer 集成",
+    "Android 端自动化",
+    "可视化报告与 Playground"
+   ],
+   "pros": [
+    "自然语言驱动，绕开易碎选择器，DOM 频繁变动或 Canvas/混合渲染页面也能操作",
+    "可与现有 Playwright/Puppeteer 脚本共存，按需插入 aiAction、逐步迁移，改造成本低",
+    "aiAssert / aiWaitFor 把断言和等待写成一句话，减少硬编码 sleep 和选择器维护",
+    "自带可视化报告与 Playground（Chrome 扩展），可回看每步截图和模型返回，调试路径清晰",
+    "开源可读可改，模型后端可替换，支持接入自建或多厂商视觉模型"
+   ],
+   "cons": [
+    "每步都调用多模态模型，token 成本与秒级延迟明显高于选择器脚本，用例一多就贵",
+    "执行结果非确定，同一指令可能走不同路径，不适合需要严格可复现的回归基线",
+    "识别准确率受模型视觉能力限制，密集表格、小图标、自定义控件容易点错",
+    "需自备模型 API Key 与网络出口，内网或私有化环境要额外搭 VLM 服务",
+    "项目较新、API 仍在演进，团队需投入学习成本，社区实践与中文以外的资料相对有限"
+   ],
+   "best_for": [
+    "Web 端到端冒烟与验收测试，希望用自然语言快速写出可跑流程",
+    "Canvas、低代码搭建页、图表或频繁改版的界面，选择器维护成本高的项目",
+    "探索性验证与缺陷复现：让 QA 或产品同学直接描述步骤跑一遍",
+    "已有 Playwright 体系、想先在小范围试点 AI 定位能力的团队"
+   ],
+   "not_for": [
+    "需要严格确定性和毫秒级响应的性能测试、高频回归流水线",
+    "完全隔离外网且不允许把页面截图外发的合规敏感环境",
+    "纯接口层、单元测试等不涉及界面的验证场景"
+   ],
+   "editor_score": 80.0,
+   "verdict": "worth_trying",
+   "tested_at": "2026-12-08",
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": 2,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "apache-jmeter",
+   "name": "Apache JMeter",
+   "vendor": "Apache Software Foundation",
+   "website_url": "https://jmeter.apache.org",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "performance",
+   "summary_zh": "用 Java 编写的开源负载测试工具，把 HTTP、JDBC、JMS 等协议的并发压测脚本、执行与报告放在同一个桌面工具里。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nJMeter 面向的是「我要确认服务在并发下会不会垮」这类问题。它用线程组模拟并发用户，通过采样器发请求，用断言判断响应是否正确，用监听器或 HTML 报告统计吞吐、响应时间和错误率。除了 HTTP/HTTPS，它还内置 JDBC、JMS、FTP、LDAP、SMTP、SOAP 等采样器，因此一个工具就能覆盖接口压测、数据库连接池压测、消息队列消费能力验证等场景。相比商业压测平台，它没有授权成本和请求量计费，脚本和结果都留在自己机器上。\n\n## 怎么用上\n\n本地装好 JDK 后解压运行即可，GUI 用来搭建和调试测试计划，真正施压必须切到命令行非 GUI 模式执行，否则 GUI 本身会成为瓶颈。测试计划以 JMX（XML）文件保存，可以放进 Git 做版本管理，配合 Maven/Gradle 插件或 Jenkins 在流水线里跑冒烟级压测。需要更大压力时用 master/slave 分布式模式，把多台机器的负载叠加起来。插件管理器可以补充 WebSocket、gRPC、Prometheus 等扩展采样器和更多图表。\n\n## 注意什么\n\nJMeter 采用一请求一线程的模型，单机可模拟的并发数受内存和 CPU 限制明显，想压到很高并发要么加机器做分布式，要么换用基于协程的工具。它不做浏览器渲染，无法测前端资源和 JS 执行的真实用户体验，前端性能要另找浏览器侧方案。关联、参数化、断言都要手工配置，脚本可读性一般，评审和长期维护成本高于代码化的压测方案。分布式部署需要手动同步 JMX 和依赖、开放端口，出错时排查链路较长。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "Apache License 2.0，开源免费，无商业授权费；如需商业支持或云端压测需另寻服务商，价格以官网为准。",
+   "deployment": "self_hosted",
+   "features": [
+    "线程组并发模拟",
+    "多协议采样器",
+    "非 GUI 命令行执行",
+    "分布式负载生成",
+    "插件扩展机制",
+    "HTML 报告与 CI 集成"
+   ],
+   "pros": [
+    "Apache 2.0 开源免费，无请求量计费，脚本与测试数据完全留在自有环境",
+    "内置采样器覆盖 HTTP/HTTPS、JDBC、JMS、FTP、LDAP、SOAP 等多种协议，一个工具应付多类压测",
+    "支持非 GUI 命令行执行与 master/slave 分布式施压，能叠加多机负载",
+    "插件体系成熟，可通过插件管理器补齐 WebSocket、gRPC 等协议和额外报告图表",
+    "能接入 Maven/Gradle 与 Jenkins，把轻量压测放进持续集成流水线",
+    "社区大、公开资料多，遇到问题容易找到现成答案"
+   ],
+   "cons": [
+    "线程模型为一用户一线程，单机并发上限受内存和 CPU 约束，高并发场景机器成本高",
+    "GUI 仅适合编排调试，直接用它施压会干扰结果，团队必须建立命令行执行规范",
+    "测试计划保存为 JMX（XML），复杂脚本冗长难读，Code Review 与长期维护体验差",
+    "关联、参数化、断言基本靠手工配置，缺少现代化的代码优先写法",
+    "不做浏览器渲染，无法衡量前端资源加载与 JS 执行的真实用户侧表现",
+    "分布式部署需手工分发脚本、统一依赖和开放端口，编排与故障排查偏笨重"
+   ],
+   "best_for": [
+    "后端接口与 HTTP 服务的并发、容量和稳定性验证",
+    "需要同时压测数据库、消息队列等多种协议栈的混合场景",
+    "已有 Java 技术栈、希望零授权成本搭建压测能力的团队",
+    "在 CI 中固化轻量性能回归，作为版本发布前的门禁"
+   ],
+   "not_for": [
+    "想用少量机器跑到数十万并发的极限压测场景，协程模型工具更合适",
+    "以代码定义测试、要求脚本可读可评审的工程化团队",
+    "需要真实浏览器渲染指标的前端性能或端到端体验测试"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "autify",
+   "name": "Autify",
+   "vendor": "Autify",
+   "website_url": "https://autify.com",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "让测试工程师用录制回放搭建 Web 与移动端 UI 回归用例，靠元素自愈减少脚本维护，并在平台侧统一执行与出报告。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nUI 自动化的成本集中在两处：一是写脚本，二是改脚本。Autify 把这两件事搬到平台侧：测试人员用浏览器录制操作生成用例，不需要从零写选择器和等待逻辑；元素定位、步骤序列存在平台上，页面小改动导致用例跑挂时，平台会尝试重新匹配元素（厂商将其归为 AI 自愈能力，实际效果需在自己站点上验证）。它分成 Web 与移动端两条产品线，团队可以用同一套思路管理两端的回归集。定位是回归和冒烟的主力工具，不是替代单元测试和接口测试的东西。\n\n## 怎么用上\n\n典型路径是：装浏览器扩展录制一条主流程，生成场景后在平台里做参数化、加断言、分组打标签；再把场景挂到 CI 上，用平台提供的触发方式在合并或发布前跑一轮；跑完看报告里的步骤截图、失败原因和录像。移动端需要接真机或模拟器执行。团队分工上，QA 负责建和维护用例，开发只看报告结论，这样可以减少「用例只有一个人会改」的情况。建议先挑一条最稳定的核心链路做试点，跑两周评估维护量和误报率，再决定是否扩到全量回归。\n\n## 注意什么\n\n录制式工具的共同短板它也有：动态元素、iframe、Canvas 绘制、验证码、跨域登录这类场景录制经常抓不准，复杂断言和数据驱动还是要写代码补充。自愈是好东西也是风险——元素匹配错了会让用例「假通过」，关键断言要能自己写死，别全靠平台判断。用例以平台格式存储，导出和迁移能力有限，用久了切换成本高，选型时要当作长期绑定来算。产品是 SaaS，内网系统、含敏感数据的测试环境要先确认网络可达性和数据合规，别默认能直连。定价不公开、按席位或用量的报价方式需要和销售谈，规模上去之后的单条用例成本要提前估算。最后，如果团队已经有成熟的 Playwright / Cypress 代码体系，引入它更多是补人力缺口，而不是替换。",
+   "description_md_en": null,
+   "pricing_model": "paid",
+   "price_note": "官网未公开具体价格，按席位与用量向销售询价，通常可申请试用；具体以官网为准。",
+   "deployment": "saas",
+   "features": [
+    "录制回放建用例",
+    "元素自动修复",
+    "Web 与移动端执行",
+    "CI 触发集成",
+    "步骤截图与录像报告",
+    "无代码用例编辑"
+   ],
+   "pros": [
+    "录制回放生成用例，不写代码的测试人员也能参与建回归集，缓解人力瓶颈",
+    "元素定位存在平台侧并提供自动修复机制，页面小改动后需要手工返工的比例下降",
+    "Web 与移动端分产品线但共用同一套用例管理与报告思路，两端回归可以统一管理",
+    "执行结果带步骤截图和录像，失败定位比纯日志快，也方便给开发和产品看",
+    "有 CI 触发方式，能接到发布前的冒烟环节，不必人工点「运行」"
+   ],
+   "cons": [
+    "用例以平台私有格式保存，导出与迁移能力有限，长期使用后切换成本明显",
+    "纯 SaaS 交付，内网环境或数据不能出网的团队需要额外评估网络与合规",
+    "复杂断言、数据驱动、跨系统流程仍需写代码补，录制界面到后期会变笨重",
+    "自动修复可能掩盖真实缺陷，元素匹配错了会产出假通过，需要人工审查关键断言",
+    "价格不公开，必须走销售流程，规模化后的成本要在选型阶段单独测算"
+   ],
+   "best_for": [
+    "以回归测试和发布前冒烟为主、迭代频繁的 Web 产品团队",
+    "QA 人数有限、编程能力参差，需要让非开发人员也能维护自动化用例的团队",
+    "同时要覆盖 Web 与移动端，但不想维护两套自研框架的中小型测试组"
+   ],
+   "not_for": [
+    "需要复杂数据驱动、接口与 UI 混合验证，或用例本身要求纳入代码仓库评审的团队",
+    "有强合规要求、测试数据不能离开内网且不接受 SaaS 交付的场景",
+    "已经用 Playwright / Cypress 建成稳定代码化体系、维护成本可控的团队"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "browser-use",
+   "name": "Browser Use",
+   "vendor": "Browser Use",
+   "website_url": "https://github.com/browser-use/browser-use",
+   "repo_url": "https://github.com/browser-use/browser-use",
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "把当前网页解析成带编号的可交互元素清单交给大模型，模型回传结构化动作再由浏览器执行，让工程师用一句自然语言任务代替成堆的选择器和流程编排。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n传统 UI 自动化要先定位元素、写选择器、编排分支，页面一改版就得重写。Browser Use 换了思路：它把当前页面解析成一份带编号的可交互元素清单（按钮、输入框、链接等），连同你的自然语言任务一起交给大模型；模型返回「点击第 7 个元素」「在第 3 个输入框里输入某值」这类结构化动作，框架再通过 Playwright / 浏览器协议执行。你要维护的不再是几十行选择器，而是一段任务描述。\n\n它适合那些没有稳定 API、DOM 结构又经常变动的场景：后台系统批量录入、按条件从多个站点收集信息、把「人工点十步」的流程先写成脚本原型。\n\n## 怎么用上\n\npip 安装后配置一个支持函数调用或结构化输出的模型 API Key（也可以接本地/自托管模型），几行 Python 就能跑：创建 Agent、给一句任务、执行，过程中能拿到每一步的动作记录和截图，方便排查在哪一步走偏。自定义 action 可以注册成装饰器，比如「下载发票」「读取邮箱验证码」，让模型在需要时调用你的确定性代码，而不是硬点页面。\n\n跑通之后通常走两条路：一是作为内部工具或定时脚本使用；二是在外面套一层自己的校验逻辑（检查落地页 URL、检查数据库是否写入成功），因为框架只保证「动作被执行了」，不保证「业务结果是对的」。\n\n## 注意什么\n\n最大的问题是不确定性。同一个任务，换个模型、调个温度、页面多弹一个框，走的路径就可能不同，这使它很难直接替代 CI 里的回归测试。其次是成本与延迟：每一步都要把页面元素清单塞进上下文，长流程的 token 消耗和耗时明显高于手写脚本，上量前先用小任务估算。第三，登录态维持、验证码、文件上传、拖拽、canvas 与跨 iframe 页面这些环节，仍然需要你自己补代码或半人工介入。另外项目迭代很快，API 与配置项变动较频繁，建议锁定版本再上生产；有条件的话把浏览器跑在隔离容器里，不要给它生产环境的账号权限。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "开源免费，许可证以仓库 LICENSE 文件为准；官方托管/云服务的价格以官网为准。",
+   "deployment": "self_hosted",
+   "features": [
+    "自然语言驱动浏览器操作",
+    "DOM 转可交互元素索引",
+    "多模型接入",
+    "自定义 action 注册",
+    "Playwright/CDP 执行层",
+    "步骤轨迹与截图回放"
+   ],
+   "pros": [
+    "Python 库形态，底层接 Playwright / 浏览器协议，可以嵌进现有脚本，不用换技术栈",
+    "模型无关，OpenAI、Anthropic 以及本地或自托管模型都能接，便于在成本与数据隐私之间取舍",
+    "把页面转成带编号的可交互元素清单，模型输出结构化动作而非自由文本，执行链路可读、便于定位问题",
+    "支持注册自定义 action，把下载、校验、读验证码这类确定性工作交回代码完成",
+    "开源仓库活跃，示例与 issue 里有大量真实页面的踩坑记录，起步成本低"
+   ],
+   "cons": [
+    "LLM 驱动导致执行路径不确定，同一任务多次运行结果可能不同，不适合当作回归测试的判定依据",
+    "每步都要把页面元素塞进上下文，长流程的 token 成本与延迟明显高于手写脚本",
+    "验证码、文件上传、拖拽、canvas、跨 iframe 等场景仍需自行补代码或人工介入",
+    "版本迭代快、接口变动频繁，锁定版本和自测的成本不能省",
+    "内置断言与报告能力弱，业务正确性要在外层自己校验"
+   ],
+   "best_for": [
+    "没有 API、DOM 又常改版的内部系统：批量录入、按条件采集信息",
+    "验证大模型能否完成某类网页操作的原型探索与技术预研",
+    "把人工点击十步的流程快速写成脚本草稿，再逐步固化为稳定实现"
+   ],
+   "not_for": [
+    "需要确定性、可重复执行的 CI 回归测试，这类场景优先选 Playwright、Selenium 等传统方案",
+    "对稳定性与可审计性要求高的生产流程，尤其是涉及资金或敏感权限的操作",
+    "超大规模并发抓取，token 与延迟成本不划算"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "chrome-devtools-mcp",
+   "name": "Chrome DevTools MCP",
+   "vendor": "Google",
+   "website_url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+   "repo_url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "让编码助手直接驱动 Chrome，读取 DOM、控制台、网络请求和性能 trace，把前端问题的复现与取证交给模型完成。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nChrome DevTools MCP 由 Chrome DevTools 团队维护，是一个 MCP 服务器。它把浏览器的真实运行状态（DOM 结构、控制台日志、网络请求、性能 trace、截图）以工具调用的形式交给 Claude Code、Cursor、VS Code 里的助手这类编码助手。过去让模型排查前端问题，只能贴报错日志或截图，模型靠推测给建议；现在它可以自己打开页面、点按钮、读 console、拉一条 trace，再基于真实证据改代码。对测试工程师来说，价值在于把「复现—取证—定位」这三步从人工切换窗口，变成助手连续调用几个工具，尤其适合偶发的前端报错和样式回归。\n\n## 怎么用上\n\n典型路径是本地准备 Node 环境，用 npx 拉起这个 MCP server，并在 MCP 客户端（VS Code、Cursor、Claude Desktop 等）的配置里注册成 stdio server；启动时可指定 Chrome 可执行文件路径、是否 headless、是否使用独立的用户数据目录。之后在对话里让它「打开 http://localhost:3000，复现登录失败，把 console 和 network 里相关的报错整理出来」，助手就会调用对应工具。建议先分配一个独立的浏览器 profile，不要复用日常登录态；本地开发服务器跑起来后再让助手访问，拿到的证据才和你的代码一致。\n\n## 注意什么\n\n它是本地进程，不是托管服务；在 CI 里批量跑，并发调度、实例清理、失败重试都要自己解决。浏览器快照、网络列表、性能 trace 都是大块文本，容易占满上下文窗口，使用时尽量限定页面范围和时间区间。模型能驱动真实浏览器，就意味着它能访问你本机可访问的内网地址和已登录会话，权限边界要提前想清楚。项目仍在演进，工具名和参数可能变化，写进团队脚本前先锁定版本。最后，它提供的是「看得见浏览器」的能力，不替代断言库和回归框架，用例的判定逻辑仍然要自己写。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "免费开源，无付费版本；具体许可以仓库 LICENSE 为准",
+   "deployment": "self_hosted",
+   "features": [
+    "MCP 服务器",
+    "Chrome DevTools Protocol",
+    "性能 trace 采集",
+    "网络与控制台抓取",
+    "DOM 快照与截图",
+    "编码助手集成"
+   ],
+   "pros": [
+    "由 Chrome DevTools 团队维护，走 CDP 取数，拿到的 DOM、网络、日志与你在 DevTools 面板看到的一致",
+    "覆盖性能 trace、网络请求、console 日志、DOM 快照与截图，排查前端问题时证据类型够全",
+    "以 stdio 方式接入 MCP 客户端，主流编码助手都能配置，不需要改动被测项目代码",
+    "开源、无账号与配额限制，可自行指定 Chrome 可执行文件路径和 headless 模式"
+   ],
+   "cons": [
+    "输出体积大，DOM 快照、网络列表和 trace 很容易占满上下文，需要人工限定范围",
+    "只覆盖 Chrome，Safari、Firefox 等跨浏览器验证无法靠它完成",
+    "没有托管与并发能力，CI 中大规模并行回归要自己搭调度和清理逻辑",
+    "工具名与参数仍在演进，未锁版本前不适合直接写进稳定流水线",
+    "模型获得真实浏览器权限后，可能触达内网地址或已登录会话，需要额外的权限约束"
+   ],
+   "best_for": [
+    "前端或测试工程师用编码助手复现 UI bug，并直接拿到 console 报错、失败请求和样式证据",
+    "本地排查性能问题，让助手抓取 trace 并定位长任务、渲染阻塞的环节",
+    "E2E 用例调试阶段，让模型读取浏览器真实状态而不是凭日志猜测失败原因"
+   ],
+   "not_for": [
+    "需要在云端大规模并行跑回归、要求排队与报告聚合的团队",
+    "必须做跨浏览器一致性验证的项目",
+    "不允许外部模型接触登录态或内网地址的合规敏感环境"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "katalon",
+   "name": "Katalon",
+   "vendor": "Katalon",
+   "website_url": "https://katalon.com",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "test_management",
+   "summary_zh": "面向 Web、API、移动端的低代码测试自动化平台，用关键字编辑加脚本扩展，把用例编写、批量执行与报告收在同一工程里。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nKatalon 面向的是这样一类团队：自动化测试要同时覆盖 Web、API 和移动端，但团队里能写代码的人不够多。它把关键字驱动的低代码编辑器和 Groovy/Java 脚本能力放进同一个工程：常用操作靠拖拽和内置关键字拼装，遇到复杂断言或数据准备，再降到脚本层处理。产品线围绕 Katalon Studio（桌面 IDE）、Runtime Engine（无界面批量执行）和 TestOps（用例组织、调度与报告）展开，让「写用例」和「管用例、看结果」处在同一个厂商体系内，减少在多个开源组件之间自行搭管道的工作量。\n\n## 怎么用上\n\n从官网下载 Katalon Studio，用内置录制器与对象捕获把一个 Web 用例跑通，再补充 API 与移动端工程。CI 侧通常用 Runtime Engine 在流水线里做 headless 执行，把结果回传 TestOps 看趋势与失败分布。落地建议先挑一个回归相对稳定的模块做样板，把对象库命名规范、目录结构、脚本复用约定先定下来，再铺到其他项目；否则低代码拼出来的用例容易散，半年后没人敢改。\n\n## 注意什么\n\n免费版与付费版的能力差异要提前核对，尤其是并行执行数、TestOps 的调度与报表能力、以及 Runtime Engine 的授权方式，这些直接决定规模化之后的成本结构。它是闭源商业产品，测试资产虽然能导出，但深度使用后再迁回 Selenium/Playwright 一类开源栈仍有改造成本，评估时要把退出成本算进去。对象库的稳定性取决于被测应用 UI 的稳定程度，前端频繁改版的团队需要预留维护工时；厂商宣传的自愈定位一类能力，建议拿自己项目的真实页面验证命中率，不要直接采信口径。最后，它更偏「自动化执行」而非「手工测试用例管理」，如果只是想要一个用例与缺陷的台账工具，选型时别把它当纯测试管理平台来比。",
+   "description_md_en": null,
+   "pricing_model": "freemium",
+   "price_note": "提供免费版本与多档付费订阅，按执行并发、TestOps 席位等维度区分；具体价格与各档功能边界以官网为准",
+   "deployment": "hybrid",
+   "features": [
+    "低代码关键字驱动编辑",
+    "Web/API/移动端统一工程",
+    "对象捕获与对象库管理",
+    "Runtime Engine 无头批量执行",
+    "TestOps 调度与测试报告"
+   ],
+   "pros": [
+    "低代码关键字与 Groovy/Java 脚本双模式并存，非开发背景的测试人员也能上手写第一条自动化用例",
+    "Web、API、移动端共用一套工程与对象库结构，减少多套框架并存带来的维护成本",
+    "内置对象捕获与对象库管理，省去手写定位器与等待逻辑的重复工作",
+    "Runtime Engine 支持流水线内无头执行，TestOps 提供调度、报告与失败趋势查看",
+    "文档、示例工程与社区问答相对完整，新人上手路径清晰"
+   ],
+   "cons": [
+    "并行执行数、调度与高级报表等规模化必需能力集中在付费档，团队扩张后成本上升明显",
+    "闭源商业产品，深度使用后迁移到开源栈需要重写定位器与用例结构，存在供应商锁定",
+    "复杂场景必须下沉到脚本层，低代码封装在天花板附近反而增加理解成本",
+    "对象库依赖被测应用 UI 的稳定性，前端迭代快的项目维护工时容易被低估",
+    "与自建 CI、私有制品库、自托管环境的集成需要额外配置与运维投入"
+   ],
+   "best_for": [
+    "手工测试为主、具备开发能力的自动化人手不足，需要降低编写门槛的团队",
+    "同一产品线需要同时覆盖 Web、API 与移动端回归测试的项目",
+    "希望有图形化编辑器、便于测试人员接手维护自动化资产的组织"
+   ],
+   "not_for": [
+    "要求全开源、可完全审计并自托管的团队",
+    "已有成熟 Playwright/Cypress 自研体系且高度定制化的工程团队",
+    "以性能压测或安全测试为核心诉求、自动化 UI 执行只占很小比例的场景"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "keploy",
+   "name": "Keploy",
+   "vendor": "Keploy",
+   "website_url": "https://keploy.io",
+   "repo_url": "https://github.com/keploy/keploy",
+   "logo_url": null,
+   "category_key": "api_testing",
+   "summary_zh": "录一遍真实流量，自动生成可回放的 API 回归用例和下游 mock，省掉手写桩代码与测试数据。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n写 API 回归用例和 mock 桩是测试工作中最耗人力、又最难维护的部分：手写桩要跟着下游接口变化改，手写用例要造数据、造鉴权、造异常分支。Keploy 换了个思路——在开发和测试环境里旁路观察服务的真实入站请求与出站调用，把一次完整调用记录成一条可重放的测试用例，把下游依赖的响应固化成 mock。结果是：跑一遍关键业务流程，就得到一套能进 Git、能在 CI 里回放的接口回归集。对存量微服务尤其有意义——很多服务因为依赖太多，本地根本起不来完整链路，Keploy 的 mock 模式可以让被测服务在没有真实下游的情况下独立跑测试。\n\n## 怎么用上\n\n1. 在 Linux 环境（或具备相应内核能力的容器）中启动 Keploy agent，它通过 eBPF 在系统调用层采集流量，业务代码不需要改，也不用挂框架中间件。\n2. 用 record 模式拉起你的服务，然后正常跑一遍业务流程：Postman 集合、前端点击、已有的集成测试脚本都可以。Keploy 会把请求、响应和出站调用落成 YAML 文件。\n3. 把这些 YAML 提交进仓库，在 CI 里用 test 模式回放，逐条比对响应差异。\n4. 官方文档提供了容器镜像与 CI 接入方式，可以按自己流水线的形态包一层。\n\n## 注意什么\n\n- eBPF 对内核版本和权限有要求，macOS / Windows 上通常要走 Docker 绕行；权限受限的共享 CI runner 可能起不来，接入前先验证环境。\n- 录制回放对动态数据非常敏感：时间戳、随机 ID、trace id、鉴权 token 会让回放对不上。必须配置噪声字段过滤，否则误报会淹没真实回归。\n- mock 是录制那一刻下游响应的快照，下游契约变更后不会自动跟随，容易出现「测试全绿但线上挂」的假安全感，需要配合契约测试或定期重录。\n- 生成用例数量增长很快，目前缺少成熟的分组、淘汰和归属机制，长期维护需要团队自己定规范。\n- 各语言的 SDK 支持成熟度不一致，Go 生态最完整，选型前务必确认自己技术栈的覆盖程度。\n- 它替代的是「录制回放型回归」，不替代基于 OpenAPI / 契约的接口设计与校验。\n",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "开源版可免费自托管；商业版与云服务价格以官网为准。",
+   "deployment": "self_hosted",
+   "features": [
+    "真实流量录制回放",
+    "自动生成 mock 桩",
+    "eBPF 无侵入采集",
+    "YAML 用例版本化",
+    "CI 回归集成"
+   ],
+   "pros": [
+    "跑一遍真实业务流程就能得到可回放的 API 用例和 mock，省去手写桩与造数据",
+    "基于 eBPF 采集，业务代码零改动，不需要接框架中间件或改启动参数",
+    "产出的用例与 mock 是纯文本 YAML，可进 Git、可 code review、可 diff",
+    "开源可自托管，流量与用例数据留在自己的环境内，便于合规审查",
+    "mock 模式让依赖一堆下游的微服务能在本地或 CI 里独立跑起来做测试"
+   ],
+   "cons": [
+    "依赖 Linux eBPF 能力，macOS / Windows 开发和受限 CI runner 需要额外绕路",
+    "录制回放对时间戳、随机 ID、鉴权 token 敏感，噪声过滤没配好会持续误报",
+    "mock 是录制时的快照，下游契约变化不会自动同步，容易产生假绿",
+    "用例文件随业务流程线性膨胀，缺少成熟的分组与淘汰机制，长期维护成本上升",
+    "多语言支持成熟度不一，非 Go 技术栈需要先确认实际可用程度"
+   ],
+   "best_for": [
+    "存量微服务补接口回归测试，团队没人手从零写用例",
+    "依赖众多、本地起不全链路的服务，需要 mock 下游独立测试",
+    "想在 CI 里加一层真实流量回放校验，但不想改业务代码"
+   ],
+   "not_for": [
+    "以浏览器端到端交互为主的 UI 测试场景",
+    "以 OpenAPI / 契约为中心、要求 schema 校验的 API 设计驱动团队",
+    "无法提供 Linux 内核能力或特权容器的封闭 CI 环境"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "mabl",
+   "name": "mabl",
+   "vendor": "mabl",
+   "website_url": "https://www.mabl.com",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "mabl 把 Web 与移动端 UI 测试的录制、执行、维护收进一个云端平台，靠自动修复定位减少页面改动导致的用例失效，让测试工程师把时间从修选择器挪到看结果上。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nUI 自动化真正耗人的环节，往往不在写第一版脚本，而在页面一改就成片失败、成片排查。mabl 的着力点就在这段维护成本上：用例在云端录制或编写，元素定位不依赖单一 XPath，而是综合多个属性判断；当某一步因为 DOM 结构变动而找不到元素时，平台会尝试自动修复定位，并在报告中把它标记为「已自愈」，从而把「定位漂移」和「真实缺陷」区分开，减少大量假失败带来的噪音。除此之外，跨浏览器执行、定时回归调度、截图与可视化对比、API 步骤与 UI 步骤混编，都放在同一个平台里，团队不必自己拼 Selenium/Playwright 网格、报告服务和任务调度这一套基础设施。\n\n## 怎么用上\n\n典型路径是：先在 Web 端用录制方式跑通一条核心业务流程，跑稳之后再逐步把断言和校验点补细，然后接入 CI 流水线，让每次提交或每日定时触发回归。用例可以在低代码视图里维护，也可以插入 JavaScript 片段处理复杂逻辑，因此非开发背景的测试同学能够参与日常维护，复杂部分仍交给有编码能力的人。落地建议是先选一条最稳定、最重要、最常回归的主流程做试点，跑两到三周，用这段时间的真实失败率和自愈比例来评估它是否值得推广，而不是一上来就大规模迁移全部存量用例。\n\n## 注意什么\n\n自动修复是一把双刃剑：它能减少误报，但也可能把真实回归「修」成通过，形成假绿。团队需要建立定期抽查被自愈步骤的习惯，关键断言不建议完全交给自动修复兜底。低代码录制在 Canvas、复杂 iframe、强状态依赖、多窗口等场景下优势会明显减弱，仍需写脚本，别把「低代码」理解成「全场景免代码」。平台为闭源 SaaS，用例和数据资产在厂商云端，有数据不出网或私有化部署硬性要求的团队需要先走安全评估；国内访问的执行速度与稳定性也建议在试用期实测。用例迁移到其他框架的成本不低，选型时要把长期锁定风险算进去。价格官网不公开，通常按团队规模与用量报价，需联系销售。",
+   "description_md_en": null,
+   "pricing_model": "paid",
+   "price_note": "以官网为准；采用订阅制，官网未公开具体价格，需联系销售并按团队规模与用量询价。",
+   "deployment": "saas",
+   "features": [
+    "元素定位自动修复",
+    "低代码录制回放",
+    "跨浏览器云端执行",
+    "可视化回归对比",
+    "CI/CD 流水线集成",
+    "测试结果分析与报告"
+   ],
+   "pros": [
+    "自动修复元素定位，页面小改动后回归维护成本低于纯代码框架",
+    "低代码录制与 JavaScript 片段混编，非开发背景的测试同学也能维护用例",
+    "内置跨浏览器执行、定时调度和报告，省去自建网格与调度系统的工程量",
+    "失败结果区分定位漂移与真实缺陷，能明显压降误报带来的排查噪音",
+    "与主流 CI/CD、缺陷跟踪和协作工具的集成较为完整，接入成本低"
+   ],
+   "cons": [
+    "闭源 SaaS，无法自托管，测试数据和用例资产需上传厂商云端",
+    "价格不公开，按团队规模报价，小团队或短期项目成本可能偏高",
+    "自动修复存在掩盖真实回归的风险，必须配合人工抽查机制",
+    "Canvas、复杂 iframe、强状态依赖等场景仍需写脚本，低代码优势下降",
+    "用例与录制资产迁移到其他框架的成本较高，存在厂商锁定"
+   ],
+   "best_for": [
+    "有稳定 Web 产品、回归用例多但维护人力有限的 QA 团队",
+    "希望让人工测试同学承担部分自动化编写与维护工作的团队",
+    "需要快速建立跨浏览器回归、但不想自建执行基础设施的团队"
+   ],
+   "not_for": [
+    "有数据不出网或必须私有化部署硬性要求的团队",
+    "以单元测试和接口测试为主、UI 用例占比极低的团队",
+    "预算紧张、仅一两人负责测试的小型团队"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "momentic",
+   "name": "Momentic",
+   "vendor": "Momentic",
+   "website_url": "https://momentic.ai",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "用自然语言或录制描述操作步骤，自动生成并维护 Web 端到端测试，把元素定位和脚本维护的工作从测试工程师手里拿走。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nWeb 端到端测试真正消耗人力的环节是维护：选择器随改版失效、异步等待写不完、失败截图看不出是哪一步崩的。Momentic 把这条链路改成用自然语言描述「打开结算页，加入一件商品，用测试卡支付，确认订单状态为已完成」，由模型在运行时定位元素、处理等待并执行断言。测试工程师的产出从「写脚本」变成「写验收意图」，回归套件在页面改版后的修复量通常比硬编码选择器低。它覆盖的是浏览器里的黑盒流程回归，不替代单元测试和接口测试。\n\n## 怎么用上\n\n先在浏览器里录制一遍主流程，或者直接写自然语言步骤，得到一条可回放的测试；本地跑通后，把断言显式化（URL、关键文本、接口返回、元素可见性），避免只依赖模型判断「看起来对了」。然后通过 CLI 或 API 接入现有 CI，在合并前跑冒烟集，失败时看录屏和逐步日志定位。迁移建议从 5–10 条最常挂的关键链路开始，与现有 Playwright/Cypress 用例并行跑两周，对齐误报率和执行时长，再决定是否扩大范围。\n\n## 注意什么\n\n模型定位元素本质上是非确定性的，关键断言必须写死，不要用「页面正常」这种模糊描述兜底。iframe、Canvas、复杂拖拽、文件上传、多标签页这类场景通常仍需要代码补充，采购前用自己产品里最难的三个流程做验证。测试步骤和截图会离开内网，涉及支付、个人信息的环境要先过安全评估。按运行量计费的模式下，套件越大持续成本越高，具体价格与并发额度以官网为准。另外要先确认用例能否导出、能否脱离平台回放，避免迁移时资产被锁死。",
+   "description_md_en": null,
+   "pricing_model": "freemium",
+   "price_note": "以官网为准；未见公开的固定价目表，商务询价为主，需自行确认免费额度与按运行量计费的边界。",
+   "deployment": "saas",
+   "features": [
+    "自然语言生成测试步骤",
+    "AI 元素定位与自动等待",
+    "云端执行与录屏回放",
+    "CLI/CI 集成",
+    "步骤级断言与日志",
+    "Web 端到端回归"
+   ],
+   "pros": [
+    "自然语言描述步骤即可生成可回放的端到端用例，非专职自动化工程师也能上手",
+    "运行时由模型定位元素并处理等待，页面小改版后的用例修复量低于硬编码选择器",
+    "云端执行附带录屏与步骤级日志，失败排查比翻 CI 文本日志直观",
+    "提供 CLI/API，可挂到现有 CI 流水线做合并前冒烟"
+   ],
+   "cons": [
+    "模型定位属黑盒判断，出现误判时排查路径不透明，关键断言必须人工显式化",
+    "iframe、Canvas、复杂拖拽、多标签等场景覆盖有限，仍需写代码补充",
+    "SaaS 执行意味着用例文本与截图出网，敏感环境需额外评估",
+    "按运行量计费时回归套件扩大会带来持续成本，具体额度以官网为准",
+    "无开源仓库，无法自托管审计或深度定制执行逻辑"
+   ],
+   "best_for": [
+    "Web SaaS 团队维护登录、支付、核心 CRUD 等关键链路的回归冒烟",
+    "没有专职自动化工程师、但需要稳定端到端覆盖的小型研发团队",
+    "已有 Playwright/Cypress 但脚本维护不过来，想用 AI 用例做补充的团队"
+   ],
+   "not_for": [
+    "要求完全内网自托管或离线执行的安全敏感项目",
+    "需要协议层、性能压测或原生移动端测试的场景",
+    "需要像素级视觉回归硬断言或强确定性回放的场景"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "postman-ai",
+   "name": "Postman AI",
+   "vendor": "Postman",
+   "website_url": "https://www.postman.com",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "api_testing",
+   "summary_zh": "把自然语言需求转成 Postman 集合里的请求与测试脚本，并帮你读懂报错和响应，减少手写断言和逐条调试的时间。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n写 API 测试最费时间的往往不是发请求，而是三件事：构造合法的请求体与鉴权、把「应该返回什么」翻译成 pm.test 断言、以及在响应不符合预期时判断是服务端问题还是自己脚本写错。Postman AI 是 Postman 平台内置的辅助能力层，直接作用在这三处：用一句话描述接口行为，让它起草请求参数和基础断言；对失败的响应给出可能原因与排查方向；对已有集合做自然语言检索，比如「找出所有依赖旧版 token 的请求」。它的价值在于把「从零写脚本」压缩成「改一份草稿」，而不是替你决定测试该覆盖什么。\n\n## 怎么用上\n\n入口在 Postman 桌面端或网页端的集合、请求编辑界面里，名称和位置随版本变动，通常以侧边栏对话或按钮形式出现。典型用法是：先建好一个能成功调通的请求，再让 AI 基于这次真实响应生成断言与环境变量引用；生成的代码会落回集合，仍然是可编辑、可导出的普通脚本，因此能继续用 Newman / CLI 在流水线里跑。建议第一步先在一个只读的示例集合上试，观察它生成的断言质量，再决定是否放进团队共享的工作区。团队场景下，共享集合里的 AI 产出要像代码一样经过评审再合并。\n\n## 注意什么\n\n第一，AI 能力的开关、可用范围和额度与套餐、版本强相关，也会随产品迭代调整，具体以官网为准，不要按某篇旧文章的功能清单做选型。第二，生成的断言通常偏宽松，常见是只校验状态码或几个顶层字段，边界值、错误码分支、幂等性基本仍要人工补。第三，请求内容会进入厂商云端处理，涉及生产数据、密钥或受监管行业的接口，先走内部合规评估，必要时脱敏后再用。第四，输出具有不确定性，同一提示两次结果可能不同，需要像审代码一样复核，不要把它当作覆盖率或质量的证明。",
+   "description_md_en": null,
+   "pricing_model": "freemium",
+   "price_note": "以官网为准；AI 相关能力与额度随套餐和版本调整，免费层与付费层可用范围不同，需按官方当前定价页核对。",
+   "deployment": "saas",
+   "features": [
+    "自然语言生成请求与测试断言",
+    "响应与失败原因解释",
+    "集合语义检索",
+    "AI 辅助调试",
+    "生成脚本可导出至 CLI 运行"
+   ],
+   "pros": [
+    "直接长在已有的 Postman 集合与工作区里，不需要把接口定义搬到另一个工具，团队协作上下文可以复用",
+    "生成的是可编辑、可导出的普通测试脚本，能继续接入 Newman/CLI 跑流水线，不是黑盒服务",
+    "对失败响应和报错给出排查方向，缩短定位是服务端问题还是脚本问题的来回时间",
+    "支持用自然语言检索和整理大型集合，对接口数量多、命名混乱的历史项目实用"
+   ],
+   "cons": [
+    "生成的断言普遍偏浅，多校验状态码和少量字段，边界与错误分支仍需手工补齐，容易给人覆盖率达标的错觉",
+    "能力可用性与额度绑定套餐和版本，功能名称与入口变动频繁，团队培训和文档容易过期",
+    "请求内容进入云端处理，私有 API、生产数据或受监管场景需要额外合规评估与脱敏流程",
+    "输出具有不确定性，同一提示多次结果不同，实际使用中必须安排人工复核环节",
+    "深度绑定 Postman 生态，长期看迁移到代码化测试框架的成本会随集合规模上升"
+   ],
+   "best_for": [
+    "已经在用 Postman 做接口调试与集合管理、希望减少样板断言编写的测试团队",
+    "接口快速验证阶段，需要在一两次对话内搭出可运行的请求和基础校验",
+    "接手他人集合、需要快速理解大量请求依赖关系与鉴权方式时"
+   ],
+   "not_for": [
+    "要求完全离线或内网隔离、数据不得出网的团队",
+    "以纯代码框架（如 pytest、RestAssured）为主、不打算引入 GUI 工具链的工程团队",
+    "需要严格可复现、可审计的测试资产，无法接受非确定性生成结果的合规场景"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "stagehand",
+   "name": "Stagehand",
+   "vendor": "Browserbase",
+   "website_url": "https://github.com/browserbase/stagehand",
+   "repo_url": "https://github.com/browserbase/stagehand",
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "在 Playwright 之上加入自然语言动作、结构化提取和候选动作观察三个 AI 原语，让页面改版时易失效的定位器有模型保底方案。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\nPlaywright 的选择器在页面改版、A/B 实验、动态渲染面前很脆弱，测试工程师常被迫反复修定位器。Stagehand 的思路不是替换 Playwright，而是在它之上加三个 AI 原语：`act` 用自然语言描述动作（如「点击登录按钮」），`extract` 按你给的 schema 抽取页面结构化数据，`observe` 先让模型列出当前页面上可执行的动作及对应元素，再由你决定点哪个。由于底层就是一个 Playwright Page，你可以在同一个脚本里混用确定性代码和自然语言步骤——稳定的流程继续写死选择器，易变的部分交给模型保底。\n\n## 怎么用上\n通过 npm 安装 Stagehand 与 Playwright，配置一个 LLM 提供方的 API key，用 `Stagehand.create` 起实例，拿到的对象即可当 Playwright 页面用。随后调用 `page.act(...)`、`page.extract({ schema })`、`page.observe()`。`extract` 用 schema 定义结构，返回校验过的对象，可直接拿去断言。也可以让它连到 Browserbase 的云端浏览器运行。落地建议：先挑一条历史上最不稳定的用例试点，连续跑十次看成功率与耗时，再决定是否铺开到更多流程；同时把自然语言步骤和硬编码选择器步骤在代码里明确区分，便于排查。\n\n## 注意什么\n每次自然语言调用都是一次模型请求，DOM 越大 token 越多，延迟和费用会明显高于纯选择器。Stagehand 会缓存已解析的动作，重复跑到同一页面状态时可以省掉部分调用，但页面一改缓存即失配，不能当作稳定机制。`act` 的结果带有概率性，「点击」到的元素可能不是你以为的那个，关键业务断言不要交给模型判断。页面内容会被送进第三方模型，涉及用户隐私、账号凭据或内网数据的环境要先过合规评审。项目 API 仍在演进，行为变化时优先看仓库的变更记录，不要照抄旧博客示例。最后，它不是测试框架：断言、报告、并发与 CI 编排仍要靠 Playwright Test 或你现有的流水线。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "框架本身开源可自托管；若使用 Browserbase 云端浏览器或模型 API，费用以各官网为准",
+   "deployment": "self_hosted",
+   "features": [
+    "自然语言动作 act",
+    "结构化数据提取 extract",
+    "候选动作观察 observe",
+    "Playwright 兼容 API",
+    "动作缓存复用",
+    "多模型后端可选"
+   ],
+   "pros": [
+    "与 Playwright 同栈，可在同一脚本内混用硬编码选择器和自然语言步骤，迁移成本低",
+    "observe 会先返回候选动作与元素，便于人工确认和调试，比直接让模型盲点更可控",
+    "extract 支持用 schema 约束输出结构，返回校验后的对象，可直接用于断言",
+    "具有动作缓存机制，重复执行相同页面状态时可减少模型调用，降低延迟与成本",
+    "模型提供方不绑定，可切换不同 LLM 后端"
+   ],
+   "cons": [
+    "必须自备 LLM API key，每次自然语言调用都有额外延迟与 token 成本",
+    "act 的结果带概率性，不适合承载关键业务断言",
+    "不是测试框架，缺少断言、报告、并发与 CI 集成，需自行叠加 Playwright Test",
+    "页面 DOM 会被发送到第三方模型，隐私与内网数据场景需先过合规",
+    "项目迭代较快，API 与文档示例可能不同步，升级时要留意变更记录"
+   ],
+   "best_for": [
+    "已有 Playwright 套件，想给易失效的选择器加一层自然语言保底",
+    "页面结构不稳定或频繁改版的数据抓取、表单填写流程",
+    "原型阶段快速验证一条浏览器流程，不想先写一堆定位器"
+   ],
+   "not_for": [
+    "要求严格确定性与可复现性的核心回归测试套件",
+    "页面已稳定、选择器可靠，且对执行成本和延迟敏感的高频批量任务",
+    "禁止页面内容离开内网或不能调用外部模型的环境"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "testim",
+   "name": "Testim",
+   "vendor": "Tricentis",
+   "website_url": "https://www.testim.io",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "用 AI 加权定位和录制式编辑器降低 Web UI 自动化的维护成本，让测试人员少写代码也能把回归用例接进 CI 流水线。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nWeb UI 自动化真正消耗工时的环节通常不是写第一条用例，而是元素定位在页面改版后集体失效、非技术成员无法参与维护、失败结果难以归因。Testim 的切入点是把定位从「一条 XPath」变成多属性加权的智能定位，页面小改动时定位仍能命中，从而减少批量返工；编辑器把用例呈现为可读的「操作—断言」步骤列表，改参数不需要改代码，手工测试背景的同事也能上手补充用例。运行侧提供结果看板，把每次执行的截图、视频、失败分类归档，便于区分「产品真缺陷」和「用例太脆」。\n\n## 怎么用上\n\n先用浏览器插件录一条真实业务流程，生成可编辑用例；然后在编辑器里把写死的账号、URL 换成变量，补上关键断言；再通过 CLI 或流水线插件在 CI 中触发执行，登录态用环境变量或密钥管理注入；最后把结果回写到看板并接 Jira / Slack 通知。建议不要一上来全量迁移：挑一条最容易碎的核心流程做两周试点，记录返工次数和维护工时，再决定是否铺开。\n\n## 注意什么\n\n云端执行意味着被测系统必须网络可达，纯内网或隔离环境需要额外打通，部署形态要先确认。智能定位不是万能的，Canvas 渲染、原生弹窗、多重 iframe 和动态列表仍要写代码兜底。录制生成的用例天然冗长，缺少规范时会从「代码难维护」变成「录制脚本难维护」，需要人工收敛成共享步骤和组件。它是商业闭源产品，公开渠道没有标准价目，席位与并行执行的计费方式要按自身规模向销售确认；同时要评估用例资产的可导出性，避免后续迁移被锁死。与厂商产品线整合后，部分功能位置和文档会变化，采购前核对当前版本的能力清单与路线图。",
+   "description_md_en": null,
+   "pricing_model": "paid",
+   "price_note": "不公开标准价目，按席位/用量向厂商询价，官网提供试用",
+   "deployment": "saas",
+   "features": [
+    "AI 元素定位",
+    "录制回放与可视化编辑",
+    "参数化与共享步骤",
+    "CI/CD 集成",
+    "测试结果分析与失败归类",
+    "跨浏览器云端执行"
+   ],
+   "pros": [
+    "AI 加权元素定位比单一 XPath/CSS 更耐受页面小改版，减少定位修复工作量",
+    "录制加可视化编辑器，手工测试背景的成员也能产出可执行用例",
+    "提供 CLI 与主流 CI 集成，能作为流水线中的一个执行节点",
+    "运行结果附带截图、视频和失败分类，排查失败原因比翻日志快",
+    "支持参数化与共享步骤，登录等前置流程可复用而非逐个复制"
+   ],
+   "cons": [
+    "闭源商业产品，价格不公开，团队扩容后的成本难以提前测算",
+    "以云端执行为主，内网或隔离环境的被测系统接入需要额外打通",
+    "录制产物容易膨胀，缺少用例治理规范时维护成本只是转移而非消失",
+    "Canvas、原生弹窗、多重 iframe 等复杂交互仍需写代码兜底",
+    "用例资产导出与迁移路径有限，存在供应商锁定风险"
+   ],
+   "best_for": [
+    "以 Web 端回归测试为主、希望压低定位维护成本的测试团队",
+    "手工测试人员占比较高、需要让非开发角色参与自动化的组织",
+    "已在使用 Tricentis 工具链、希望统一测试资产管理的企业"
+   ],
+   "not_for": [
+    "必须完全离线或内网自建、不接受云端执行的场景",
+    "以移动原生 App 自动化为主的团队",
+    "预算敏感、只需要少量脚本的个人或小团队"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "testrigor",
+   "name": "TestRigor",
+   "vendor": "TestRigor",
+   "website_url": "https://testrigor.com",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "test_case_generation",
+   "summary_zh": "用接近自然语言的句子写端到端用例，由平台负责元素定位与云端执行，减少选择器维护和回归脚本返工。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n端到端 UI 自动化最贵的部分往往不是写第一条用例，而是选择器维护和跨浏览器回归。TestRigor 把用例写成接近英语的句子（例如「点击登录按钮」「在邮箱字段输入账号」），由平台把句子翻译成实际的操作步骤，减少手写 CSS/XPath 的工作量。它把「描述意图」和「定位元素」分开：前端结构变了，平台尝试按语义重新找到目标，从而降低因改版导致的用例批量失败。对需求常变、UI 迭代快、又缺少专职自动化团队的产品线，这类做法能缩短从需求到可回归用例的距离。\n\n## 怎么用上\n\n以 SaaS 方式接入：注册后先在云端建一个测试套件，填入待测环境地址，用自然语言写几条冒烟路径（登录、搜索、下单），在平台提供的浏览器上跑通，再通过 webhook 或 CLI 接进 CI 触发。移动端需要上传应用包或在平台提供的设备上运行。用例以纯文本形式存在，产品经理和手工测试也能读改，评审环节的门槛会低一些。建议先挑一条最稳定的核心流程做试点，观察元素定位的命中率，再决定是否扩大覆盖面。\n\n## 注意什么\n\n自然语言步骤的可读性和精确性存在取舍：句子写得越像人话，隐含歧义越多，复杂断言、条件分支和边界条件仍需要更结构化的写法或脚本兜底。平台锁定风险要评估——用例语法、执行环境、报告都在厂商侧，迁移成本不低。对需要深度定制、复杂测试数据构造，或必须内网执行的合规场景，SaaS 模式可能不匹配。另外，AI 辅助生成与自愈的产出需要人工复核，不要当成可以直接上 CI 的最终资产；定价按团队规模和用量谈，签约前先确认并发数、浏览器覆盖范围、录像与日志留存等细节。",
+   "description_md_en": null,
+   "pricing_model": "paid",
+   "price_note": "按团队规模与用量报价，需联系销售；官网提供试用，具体以官网为准",
+   "deployment": "saas",
+   "features": [
+    "自然语言用例编写",
+    "自愈式元素定位",
+    "云端跨浏览器执行",
+    "录制生成用例",
+    "CI 集成",
+    "执行录像与日志"
+   ],
+   "pros": [
+    "用例用接近自然语言的句子书写，产品与手工测试也能读改，评审门槛低",
+    "元素定位由平台按语义匹配，前端小改版后不必逐个修选择器",
+    "覆盖 Web、移动端与 API 的端到端流程，执行在厂商云端浏览器上进行",
+    "提供录制生成用例与执行录像、步骤日志，失败定位比纯代码框架直观",
+    "可与常见 CI 流程集成，把核心业务路径纳入冒烟回归"
+   ],
+   "cons": [
+    "闭源商业 SaaS，仅按报价付费，无法自建部署，成本随规模上升",
+    "自然语言步骤对复杂断言、循环与条件逻辑表达力有限，复杂场景仍需退回结构化写法或脚本",
+    "用例、执行环境与报告都在厂商侧，迁移成本与平台锁定风险需提前评估",
+    "AI 生成与自愈结果需要人工复核，误判定位可能造成隐性假通过",
+    "公开社区与第三方资料规模不及开源自动化框架，疑难问题更依赖厂商支持"
+   ],
+   "best_for": [
+    "UI 迭代频繁、选择器维护成本高的 Web 与移动端回归测试",
+    "缺少专职自动化工程师，希望产品与手工测试参与用例编写的团队",
+    "需要快速把核心业务流程纳入 CI 冒烟的中小型研发团队"
+   ],
+   "not_for": [
+    "必须内网或离线部署、有严格数据合规限制的团队",
+    "需要复杂测试数据构造、深度协议层验证或性能压测的场景",
+    "已重度投入开源框架（如 Playwright、Selenium）且维护良好的团队"
+   ],
+   "editor_score": 78.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "apifox-ai",
+   "name": "Apifox AI",
+   "vendor": "Apifox",
+   "website_url": "https://apifox.com",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "api_testing",
+   "summary_zh": "把接口文档、调试、Mock 和自动化测试放在同一个工程里，让测试工程师不必在文档工具和调试客户端之间反复搬运接口定义。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n接口测试最常见的返工来源，是接口定义分散在三处：文档里写一遍、调试工具里存一份集合、自动化脚本里再抄一次。任何一处改动，另外两处就过期。Apifox 的做法是把接口文档、调试、Mock 服务和自动化测试收进同一个工程，接口定义是唯一来源，调试参数、Mock 规则和测试用例都挂在这一份定义上。对测试工程师而言，实际收益集中在回归环节：同一份接口集合既能手工点着调，也能编排成测试场景，通过命令行工具接入 CI 定时跑。\n\n## 怎么用上\n\n迁移成本主要在前期。可以从现有的 OpenAPI/Swagger 文件或 Postman 集合导入，团队先挑一个迭代内的模块试跑，确认接口结构和鉴权方式迁移后没有走形，再逐步铺开。日常使用路径大致是：维护环境变量与全局鉴权配置，在接口上写断言和后置脚本，把若干接口串成测试场景，最后在 CI 里调用命令行工具执行并收集报告。AI 相关能力更适合放在起草阶段，用于生成用例草稿、参数组合和断言建议，生成结果必须逐条核对后再入库。\n\n## 注意什么\n\n第一，AI 生成的用例覆盖的是「接口能通」这一层，业务语义上的边界条件、状态流转和脏数据场景仍需人工补。第二，它不是性能压测工具，并发能力和压力曲线分析不要指望在这里完成。第三，测试场景规模变大后，客户端执行耗时和稳定性要有心理预期，重负载回归建议放到 CI 侧跑而不是本地点。第四，私有化部署属于企业方案，涉及采购和运维投入，小团队先评估必要性。第五，团队协作依赖成员习惯统一，如果仍有人在本机维护私有集合，文档与用例同源的优势会立刻失效。",
+   "description_md_en": null,
+   "pricing_model": "freemium",
+   "price_note": "提供免费版本，高级协作与私有化部署等能力需付费，具体档位与价格以官网为准",
+   "deployment": "hybrid",
+   "features": [
+    "接口文档与用例同源",
+    "多协议可视化调试",
+    "Mock 服务",
+    "测试场景编排与 CI 集成",
+    "AI 辅助生成用例与断言",
+    "团队协作与权限管理"
+   ],
+   "pros": [
+    "接口定义、调试、Mock 与测试用例同源，改一处不必三处同步",
+    "支持 HTTP、gRPC、WebSocket 等多种协议的调试与测试，覆盖常见后端形态",
+    "测试场景可编排断言与前后置脚本，并提供命令行工具接入 CI 做定时回归",
+    "中文界面与国内文档支持完善，团队上手成本低于纯英文工具",
+    "内置团队协作与权限管理，接口变更可追溯"
+   ],
+   "cons": [
+    "AI 生成的用例与断言停留在接口连通层面，业务边界条件仍需人工补齐",
+    "不具备性能压测能力，并发与压力分析要另找工具",
+    "大规模测试场景在客户端本地执行的耗时与稳定性需实测评估",
+    "私有化部署属企业方案，采购与运维门槛对小团队偏高",
+    "从 Postman 等工具迁移时，脚本语法与集合结构差异需要逐项验证"
+   ],
+   "best_for": [
+    "需要把接口文档和自动化回归放在同一处的研发测试混合团队",
+    "以 HTTP/gRPC 接口为主、希望减少工具切换的中小团队",
+    "在 CI 流水线中跑接口回归并需要中文支持与本地化服务的团队"
+   ],
+   "not_for": [
+    "需要做并发压力测试与容量评估的性能测试场景",
+    "以 UI 端到端自动化为主的测试体系",
+    "预算有限且强制要求完全自建、又缺少运维人力的小团队"
+   ],
+   "editor_score": 76.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "checksum",
+   "name": "Checksum",
+   "vendor": "Checksum",
+   "website_url": "https://checksum.ai",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "test_case_generation",
+   "summary_zh": "录制真实用户会话，自动生成可维护的 Playwright 端到端测试，帮测试工程师省掉手写回归用例和 UI 变更后反复修补的时间。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\nE2E 测试的真实成本往往不在写第一版，而在于两件事：一是猜用户会怎么走，二是界面一改就成片失效。Checksum 的思路是把预发或生产环境里的真实用户会话录下来，从中识别出有业务价值的操作路径，转成 Playwright 测试脚本，再放回 CI 里跑。这样覆盖的是真实发生过的流程，而不是测试同学凭需求文档推演的路径，对回归集长期偏离实际使用的团队比较对症。\n\n## 怎么用上\n\n一般是在 Web 应用里接入它的采集脚本，先在 staging 或小比例生产流量上开启录制；然后在控制台里挑选会话、生成测试、审阅生成的代码，最后把用例提交进自己的仓库，走现有流水线和报告体系。生成的产物是标准 Playwright 代码，不绑定私有运行时，这一点对不想被工具锁死的团队比较关键。落地建议先选一条核心链路（例如登录到下单）做试点，把生成用例与手写用例的维护成本做一次对比，再决定铺开范围。\n\n## 注意什么\n\n第一是数据合规：会话录制会把用户输入、页面内容带到第三方，涉及个人信息时需要提前评估脱敏方案与授权依据，合规评审周期可能比技术接入长得多。第二是采样决定上限：低频流程、异常分支和边界条件未必被录到，生成的用例必须人工审阅，直接信任会引入不稳定用例。第三是形态与成本：SaaS 交付、价格以官网为准，私有化部署能力需向厂商确认，别默认可以内网落地。另外团队若不用 Playwright/Node 技术栈，迁移成本会吃掉大部分收益。",
+   "description_md_en": null,
+   "pricing_model": "paid",
+   "price_note": "具体价格与用量额度以官网为准，建议按团队规模与录制量向厂商确认。",
+   "deployment": "saas",
+   "features": [
+    "真实会话录制",
+    "Playwright 用例生成",
+    "CI 流水线集成",
+    "用例自动维护",
+    "流程覆盖分析"
+   ],
+   "pros": [
+    "用例源自真实用户会话，覆盖的是实际发生的操作路径，减少「测了但没测到点上」",
+    "产出标准 Playwright 代码，可进自有仓库与 CI，不绑定厂商私有运行时",
+    "接入以采集脚本为主，对已有 Web 产品来说上手成本较低，适合快速补 E2E 覆盖",
+    "提供用例维护能力，UI 改动后的修补开销低于全手工维护的回归集"
+   ],
+   "cons": [
+    "会话录制意味着用户输入与页面内容外传，隐私与合规评审可能成为主要阻力",
+    "生成质量强依赖采样量，低频流程与异常分支容易漏，仍需人工补写",
+    "SaaS 形态，价格与额度不透明，私有化部署与数据驻留选项需单独确认",
+    "生成用例必须人工审阅，盲目采信会引入不稳定、难定位的失败",
+    "生态重心在 Web 与 Playwright，非 Web 端或其他框架的收益有限"
+   ],
+   "best_for": [
+    "已有 Web 产品、想把真实用户流程快速转成 E2E 回归集的测试团队",
+    "使用 Playwright/Node 技术栈、希望压低用例维护成本的组织",
+    "手工回归占比高、需要把重复验证自动化的业务线"
+   ],
+   "not_for": [
+    "无法把生产会话数据交给第三方 SaaS 的强合规或内网隔离环境",
+    "以纯 API、后端服务或原生 App 为主的测试需求",
+    "用户流量尚少、核心流程未稳定的早期产品"
+   ],
+   "editor_score": 76.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "qa-wolf",
+   "name": "QA Wolf",
+   "vendor": "QA Wolf",
+   "website_url": "https://www.qawolf.com",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "ui_automation",
+   "summary_zh": "把 Web 端到端测试的用例编写、日常维护和失败排查整体外包给服务方，工程团队只需接收可执行的回归结果与明确的失败结论。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n端到端测试最常见的结局是：上线初期写了几十条用例，半年后没人敢动，跑一次要几十分钟，用例失败时第一反应是怀疑环境而不是产品。QA Wolf 的定位是把这项工作整体外包出去——用例编写、随迭代更新、失败排查由服务方承担，你的团队拿到的是持续运行的测试覆盖和判断清楚的失败结论，不需要自己维护一套测试代码。它面向的是有 Web 产品、但不想为此长期供养一个专职自动化 QA 岗位的组织。\n\n## 怎么用上\n\n典型路径是先做覆盖范围梳理：列出核心用户流程（注册登录、下单支付、账户设置等），服务方据此编写端到端用例，并在其云端并行执行。工程侧需要配合的部分包括：把测试触发接入 CI 流水线、提供稳定的测试环境和专用测试账号、约定失败通知渠道（如即时通讯群组或工单系统）。上线后按迭代节奏补充新增流程的用例。具体的接入方式、支持的技术栈与执行环境限制，以官网说明为准。\n\n## 注意什么\n\n这是服务而非自助工具，采购一般要走商务沟通，短期试用和随时改脚本的灵活性不如开源框架。测试资产与执行记录托管在第三方，涉及敏感数据或强合规要求的业务需要先确认数据处理与留存方式。对需要私有网络、特殊硬件、桌面客户端或复杂状态依赖的场景，托管式方案的适配度必须提前验证。另外建议把「失败判定是产品缺陷还是用例问题」「响应时效多久」写进协作约定，否则分诊环节容易来回拉扯。",
+   "description_md_en": null,
+   "pricing_model": "paid",
+   "price_note": "按覆盖范围与项目定制报价，官网未公开固定价目表，以官网为准",
+   "deployment": "saas",
+   "features": [
+    "托管式 E2E 用例编写与维护",
+    "云端并行执行",
+    "CI/CD 流水线集成",
+    "失败分诊与告警通知",
+    "Web 核心用户流程覆盖"
+   ],
+   "pros": [
+    "用例编写与日常维护由服务方承担，团队不必长期投入人力维护测试脚本",
+    "测试在云端并行执行，回归反馈时间通常短于自建单机跑全量用例",
+    "失败结果经过分诊后交付，减少工程师花在环境问题和偶发失败上的排查时间",
+    "覆盖范围以核心业务路径衡量，和产品迭代节奏绑定，不易随人员流动荒废"
+   ],
+   "cons": [
+    "托管服务模式，报价需商务沟通，缺少公开透明的自助定价与试用入口",
+    "测试代码与执行数据存放在第三方，数据敏感性与合规要求需先评估",
+    "对私有网络、特殊硬件、桌面客户端等非标准 Web 场景的支持有限，需提前确认",
+    "协作边界（分诊责任、响应时效、覆盖范围变更）依赖合同约定，实际体验差异较大"
+   ],
+   "best_for": [
+    "有 Web 产品但缺少专职自动化 QA 人力的团队",
+    "希望把回归测试维护外包、把工程资源集中在业务开发的团队",
+    "需要对注册、支付等核心用户流程做持续上线前验证的产品"
+   ],
+   "not_for": [
+    "要求完全掌控测试代码、可随时自行改脚本的团队",
+    "预算敏感或只需要少量冒烟用例的小型项目",
+    "以桌面客户端、嵌入式设备或强隔离内网为主的系统"
+   ],
+   "editor_score": 76.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "shortest",
+   "name": "Shortest",
+   "vendor": "Antiwork",
+   "website_url": "https://github.com/antiwork/shortest",
+   "repo_url": "https://github.com/antiwork/shortest",
+   "logo_url": null,
+   "category_key": "test_case_generation",
+   "summary_zh": "用自然语言描述用户操作、由大模型翻译成 Playwright 动作并缓存成功步骤的开源端到端测试框架。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n传统 E2E 测试要手写选择器、显式等待、页面对象，UI 一改就成片挂掉，维护成本往往高于写业务代码。Shortest 把写测试的动作从「记 API 和定位器」变成「描述用户意图」：你写一句自然语言，比如「用某邮箱登录并打开设置页」，框架调用大模型把这句话翻译成 Playwright 操作序列，在真实浏览器里执行。同时它会把已经跑通的步骤结果缓存下来，后续回归尽量复用，减少重复的模型调用，让执行更快也更稳定。本质上它是在 Playwright 之上加了一层自然语言到操作的编译层，浏览器、并发、截图这些底层能力仍来自 Playwright。\n\n## 怎么用上\n\n在 Node/TypeScript 项目里以 npm 依赖的形式引入，配置文件里填入所用大模型服务商的 API Key（例如 Anthropic），然后在测试文件里用框架提供的 run 之类的方法写步骤描述，本地或 CI 中通过命令行触发。因为浏览器驱动走 Playwright，首次使用需要按 Playwright 的方式装好浏览器内核。建议的落地路径是先挑 3–5 条核心链路（登录、关键表单提交、主要页面跳转）做试点，观察模型理解准确率和缓存命中情况，再决定是否扩到更多流程；把它和已有的单元测试、接口测试放在同一条 CI 流水线里跑。\n\n## 注意什么\n\n第一，执行依赖外部大模型，会带来网络延迟、调用费用和输出不确定性，同样的描述不一定每次生成完全一致的操作序列。第二，页面上文案或结构大改之后，之前缓存的步骤可能失效，需要重新生成并人工确认。第三，测试逻辑藏在模型里，一旦断言失败，定位问题比手写 Playwright 更费劲，排查时往往要回看模型生成的步骤。第四，项目仍在快速迭代期，接口和配置项可能变动，长期维护成本需要自行评估。第五，如果测试数据不允许离开内网，或需要上万条高频回归，它不适合承担主力回归的角色，更适合作为手写 E2E 的补充层。",
+   "description_md_en": null,
+   "pricing_model": "open_source",
+   "price_note": "框架本身开源免费，但需自备大模型服务商 API Key，模型调用费用以对应服务商官网为准。",
+   "deployment": "self_hosted",
+   "features": [
+    "自然语言描述测试步骤",
+    "基于 Playwright 驱动真实浏览器",
+    "成功步骤缓存复用",
+    "TypeScript 配置与 API",
+    "命令行与 CI 集成",
+    "生命周期钩子与断言扩展"
+   ],
+   "pros": [
+    "用自然语言描述用户行为即可生成端到端步骤，减少选择器和页面对象的维护量",
+    "构建在 Playwright 之上，浏览器安装、并发、截图等能力可直接沿用现有生态",
+    "对已跑通的步骤做缓存，降低重复的模型调用次数，兼顾速度与可重复性",
+    "TypeScript 配置与 API，能直接嵌入现有前端或全栈仓库的测试目录",
+    "开源可读可改，团队能按自身业务补充步骤封装或调整提示方式"
+   ],
+   "cons": [
+    "依赖外部大模型，存在调用费用、网络延迟与输出不稳定三类问题",
+    "页面文案或结构改动后缓存步骤可能失效，需要重新生成并人工核对",
+    "失败时定位困难，测试逻辑在模型内部，排查不如手写 Playwright 直接",
+    "项目处于早期快速迭代阶段，接口和配置可能变动，生态与报告集成较少",
+    "不适合对确定性和执行速度要求极高的高频大规模回归场景"
+   ],
+   "best_for": [
+    "想在不大规模投入 Playwright 学习成本的前提下，快速补齐核心链路冒烟测试的小团队",
+    "已有 Playwright 或 Node/TypeScript 测试体系，想用自然语言层加速用例编写与原型验证",
+    "产品迭代快、页面文案频繁调整、希望把测试维护成本压低的 Web 应用团队"
+   ],
+   "not_for": [
+    "测试数据不允许离开内网、无法调用外部大模型服务的合规或离线环境",
+    "需要上万条用例、高并发、强确定性执行的成熟回归体系",
+    "对失败定位精度、报告丰富度和长期稳定性要求很高的重度 QA 团队"
+   ],
+   "editor_score": 74.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  },
+  {
+   "slug": "functionize",
+   "name": "Functionize",
+   "vendor": "Functionize",
+   "website_url": "https://www.functionize.com",
+   "repo_url": null,
+   "logo_url": null,
+   "category_key": "test_case_generation",
+   "summary_zh": "用自然语言描述步骤来建 Web 用例，平台负责生成与执行脚本并在页面改版时自愈定位器，减少脚本维护工时。",
+   "summary_en": null,
+   "description_md_zh": "## 它解决什么\n\n传统 UI 自动化的痛点在维护而不是编写：前端改一次结构，靠 CSS/XPath 定位的脚本就批量失效，QA 大量时间花在修选择器上。Functionize 走的是另一条路——用例以接近自然语言的步骤描述存在，执行时由模型解析当前页面、匹配目标元素，定位失效后尝试自动修复。这样一来，日常维护从「改代码」降级为「改描述并复核结果」。它面向的是回归用例量大、发版频繁、QA 人力紧张的 Web 产品团队，属于商业闭源 SaaS，不是可以直接 clone 的开源框架，也不适合拿来做底层协议压测或性能基准。\n\n## 怎么用上\n\n1. 官网申请演示与试用，先确认浏览器/设备覆盖、部署区域、SSO 与权限模型是否满足内部要求。\n2. 接入被测环境地址与测试账号，配置流水线触发方式（一般通过其 API 或命令行在 CI 中调用测试集）。\n3. 第一批不要铺全量：挑 10–20 条最核心、且历史上最不稳定的回归路径做试点，记录自愈命中率与假通过率。\n4. 把执行结果回写到缺陷系统，设置发布门禁规则，明确哪些失败必须人工确认。\n5. 试用期结束前做量化对比：脚本维护工时、假失败占比、单轮回归耗时、首次覆盖率提升速度。\n\n## 注意什么\n\n- 官方未公开标准报价，企业授权通常按年、按并发或按测试量谈，预算与合同条款一律以销售报价为准，不要按网上二手信息做预算。\n- 自愈是双刃剑：定位策略被改写时，可能出现「测试通过但页面确实坏了」的假阴性，必须保留变更日志与人工复核环节。\n- 资产锁定风险高，用例以厂商格式存储，日后迁回 Playwright/Cypress 之类开源栈成本不低，签约前问清导出能力与格式。\n- 数据合规：页面内容会进入厂商云环境，涉及个人信息或受监管数据的流程需先做安全评估与脱敏方案。\n- 用官方 demo 环境评估容易高估效果，务必拿自己最脏、最不稳定的模块压测。\n- 长期看，团队没有沉淀通用的自动化工程能力，对供应商的依赖会逐年加深。",
+   "description_md_en": null,
+   "pricing_model": "paid",
+   "price_note": "官方未公开标准价格，按企业授权方式报价，具体以官网与销售沟通为准",
+   "deployment": "saas",
+   "features": [
+    "自然语言建用例",
+    "定位器自愈",
+    "云端并行执行",
+    "测试结果分析与报告",
+    "CI 流水线集成"
+   ],
+   "pros": [
+    "用例以自然语言步骤描述，非开发背景的测试人员也能上手建自动化",
+    "定位器自愈机制针对前端改版导致的批量脚本失效，能压掉一部分维护工时",
+    "执行与报告在云端完成，省去自建 Selenium Grid 与节点运维",
+    "可与 CI 流水线与缺陷管理系统集成，支持把结果做成发布门禁"
+   ],
+   "cons": [
+    "闭源商业产品且不公开报价，采购周期与成本对中小团队不友好",
+    "用例资产锁定在厂商格式中，迁移到开源栈的成本较高",
+    "自愈可能掩盖真实回归缺陷，需要额外的人工复核流程兜底",
+    "公开的技术细节与效果数据有限，实际收益必须靠自己试点测量",
+    "云端依赖较重，内网隔离或数据出境受限的场景需要额外确认"
+   ],
+   "best_for": [
+    "前端迭代频繁、UI 回归用例量大的 Web 产品团队",
+    "QA 人力有限、希望把手写脚本维护成本压下来的团队",
+    "已有大量脆弱 Selenium 脚本、想降低假失败率的存量自动化项目"
+   ],
+   "not_for": [
+    "要求完全自托管或离线 air-gapped 环境的组织",
+    "预算有限、以开源栈为主要方向的个人或小团队",
+    "以接口协议、性能压测为主而非 UI 层的测试项目"
+   ],
+   "editor_score": 71.0,
+   "verdict": "watch",
+   "tested_at": null,
+   "last_verified_at": "2026-12-08",
+   "status": "published",
+   "featured_rank": null,
+   "sponsor_label": null,
+   "seo_title": null,
+   "seo_description": null
+  }
+ ],
+ "reviews": [
+  {
+   "slug": "deepeval-review",
+   "title": "DeepEval 上手评估：把 LLM 评测写成 pytest 断言，方向对了，但阈值没人能替你定",
+   "dek": "pytest 原生写法让 LLM 评测真正能进 CI；但分数来自裁判模型，阈值必须自己在数据上校准。",
+   "body_md": "## 我们关心什么\n\n评估一个 LLM 评测框架，我不太看它内置了多少个指标名字，而是看四件事。\n\n第一，**它能不能活过第一次上线**。绝大多数评测脚本的死法是：写完跑一次，出一份好看的报告，然后没人再打开。要避免这个结局，评测必须和单测跑在同一条命令、同一个 CI 流水线里，失败要能拦住合并。\n\n第二，**失败时能不能定位**。LLM 应用出错往往是「检索没捞到」和「捞到了但答歪了」两种，混在一个总分里等于没有信息。指标要能把这两层拆开。\n\n第三，**分数的稳定性边界**。凡是 LLM-as-judge，分数就是采样的产物。我关心的不是「准不准」，而是「同一用例重复跑会飘多少」，以及换裁判模型之后历史基线还能不能用。\n\n第四，**规模化的代价**。每条用例都要额外调用裁判模型，成本和耗时随用例数线性上涨，这个曲线决定了它能承载几十条回归还是几千条。\n\n此外还有一条工程上的现实考量：敏感数据能不能不出内网，也就是裁判模型能不能换成自托管端点。\n\n需要先说清楚：本轮是概念与流程层面的上手，涉及具体分数、耗时、token 消耗和费用数字的部分，我没有做重复性实验和规模化压测，一律标注**未验证**，不做估算。\n\n## 上手路径\n\n安装就是常规的 pip 安装，没有额外的服务依赖，本地库可以脱离云端平台独立使用。\n\n真正的配置入口在 `conftest.py`：指定裁判模型。云端 API 走环境变量注入凭证；要本地化就走自托管推理端点（vLLM、Ollama 之类），改 base_url 即可。这一步是整个框架的关键开关——它同时决定了数据合规边界、评分风格和成本结构，换裁判模型约等于换了一把尺子。\n\n然后是概念模型，DeepEval 只有三个东西需要理解：\n\n- **LLMTestCase**：数据单位。装的是输入、实际输出、检索上下文、期望输出。注意 `retrieval_context` 是 RAG 类指标的前提，不填就没有忠实度和上下文精确率可算。\n- **Metric**：评分器。忠实度、答案相关性、上下文精确率/召回率针对 RAG；幻觉、毒性、偏见是另一组方向。G-Eval 则是用一段自然语言描述评分标准，让裁判模型按你的业务口径打分，省掉自研打分逻辑。\n- **Threshold**：断言条件。这才是把「打分」变成「测试」的那一步。\n\n写测试时两种写法都行：用 `assert_test(test_case, [metric])` 交给框架，或者自己 `measure` 之后写普通 `assert score >= 阈值`。后者更透明，也方便按用例设不同容忍度，我个人倾向这种。写完直接 `pytest` 跑，`-k`、参数化、fixture 这些原有能力全部继承。\n\n接 CI 时把凭证放进 secrets，其余和跑普通单测没有区别。冷启动阶段没有标注数据，可以用内置的合成数据集生成先攒出一批用例，再人工挑。\n\n## 实际表现与取舍\n\n**最成立的一点是形态选择。** 把评测做成 pytest 用例，意味着它天然继承了用例发现、失败重跑、报告聚合和合并门禁。评测不再是一个需要人想起来才跑的东西，这是它和「一堆评测脚本 + 一个 Notebook」最本质的差别。失败输出里带评分理由这点也很实用——理由文本经常能直接告诉你，是检索段落不相关，还是模型拿着正确上下文编了。\n\n**最需要警惕的一点是分数的性质。** 裁判模型给分，同一用例重复运行会有波动，具体幅度取决于指标类型、裁判模型和评判标准宽严，**本轮未做重复性实验，具体波动范围未验证**。但结论可以先给：绝对阈值不可跨项目复用，也不可照抄公开经验值；换裁判模型后，历史分数不能直接横向比较，基线必须重跑。这意味着团队要先投入一轮人工对齐，把阈值在自己的数据上校准出来，这段成本是绕不过去的。\n\n**成本结构是线性的。** 每条用例都要调裁判模型，用例数、指标数、G-Eval 的评判次数都会往上叠。几十条回归没问题，上千条就必须自己做并发、缓存或分层抽样。**单条用例的实际 token 消耗与耗时未验证**，建议在正式接入前先用自己最贵的那批用例做一次小规模测量。\n\n**版本风险要提前锁。** 这类项目迭代快，指标命名和参数出现过破坏性变更，锁版本并在升级时重跑基线是必要的纪律，否则某天 CI 变红你分不清是模型退化还是框架改名。\n\n**边界要说清。** 它只覆盖 LLM 相关场景，传统接口测试、纯函数测试仍然要靠其他框架，不要指望一个工具吃掉整个测试金字塔。另外纯本地使用时可视化较弱，想要跨版本报表和数据集管理，就得接它的云端平台——这就变成一个数据出不出内网的取舍。\n\n**和同类工具的差别在定位而非高下。** Ragas 更像 RAG 指标库，你得自己搭测试外壳；promptfoo 偏 prompt 对比与配置驱动；LangSmith 偏可观测性与平台绑定。DeepEval 的差异点是「断言 + pytest」这个组合。这是基于定位的判断，**本轮没有在同数据集上做横向打分对比，孰优孰劣未验证**。\n\n## 适合谁、不适合谁\n\n**适合**：已经有 pytest 体系、想把 LLM 输出质量纳入 CI 门禁的团队；做 RAG 且需要把「检索错」和「生成错」分开定位的应用；数据敏感、必须用自托管裁判模型的组织；处在冷启动、还没标注数据但想先把评测骨架搭起来的项目。\n\n**不适合**：想要一套开箱即用、跨项目通用的稳定绝对分数的团队——这东西不存在；用例规模很大但没人手做并发、缓存和抽样治理的团队，成本会失控；需要覆盖传统 API 测试的项目，仍要另配工具；强依赖可视化报表又不接受把数据送到云端的场景；以及期望历史基线跨裁判模型可比的团队，这条路走不通。\n\n一句话收束：它把「评测」正确地还原成了「测试」，这是对的方向；但尺子是你自己选的，刻度也得你自己刻。",
+   "body_md_en": null,
+   "verdict": "worth_trying",
+   "tested_at": "2026-12-08",
+   "test_env": {
+    "date": "2026-12-08",
+    "scope": "文档 + 安装 + 典型用法",
+    "platform": "本地 macOS/Windows"
+   },
+   "author": "TECH RADAR 编辑部",
+   "cover_image_url": null,
+   "status": "published",
+   "published_at": "2026-12-08T11:20:34.835146+00:00",
+   "seo_title": "DeepEval 上手评估：把 LLM 评测写成 pytest 断言，方向对了，但阈值没人能替你定",
+   "seo_description": "pytest 原生写法让 LLM 评测真正能进 CI；但分数来自裁判模型，阈值必须自己在数据上校准。",
+   "tool_slug": "deepeval"
+  },
+  {
+   "slug": "grafana-k6-review",
+   "title": "Grafana k6 上手实测：把性能回归写成一行能拦住合并的退出码",
+   "dek": "脚本进 Git、阈值当门禁，k6 把压测变成工程资产；代价是报告和分布式得自己补。",
+   "body_md": "## 我们关心什么\n\n我们不是想知道 k6 能不能压出高 QPS——单机压测数字受机器、网络、被测服务影响太大，任何脱离环境的吞吐量宣称都没有参考价值。我们关心的是三个更工程化的问题。\n\n第一，压测资产能不能像业务代码一样被管理。传统 GUI 压测工具的测试定义是一份工程文件，改一个参数没法 diff，评审时看不出改了什么，最后往往沉淀成某个人电脑上的「祖传 .jmx」。\n\n第二，性能结论能不能被机器判定。人看报告会有争议，「这次慢一点但还好」这种判断进不了流水线。我们希望性能有一条和单元测试同构的门禁：不达标就退出非零码，PR 直接红。\n\n第三，跑完的结果能不能落到团队已有的观测栈里，而不是每做一次压测就产出一份没人再看的 HTML。\n\n围绕这三点，我们实际走了一遍安装、写脚本、跑阈值、接输出的路径，并核对了它在脚本运行时、分布式发压和许可上的边界。\n\n## 上手路径\n\n安装环节是 k6 最容易给好评的地方。本次分别在容器和本地二进制两条路径上跑通：容器侧直接 `docker run --rm -i grafana/k6 run - <script.js`，本地侧下载官方 release 的单文件二进制后 `k6 run script.js`。不需要 JDK、不需要 Node、不需要 Python 环境，没有依赖地狱。具体版本号我们没有逐一记录，取的是官方 release 页面当时的稳定版。\n\n脚本的心智模型很小，三个导出物就能说清：\n\n`export const options` 声明这次压测的形态——`scenarios` 描述负载曲线，`thresholds` 声明通过标准；`export default function ()` 描述「一个虚拟用户的一次迭代」要做什么；`setup()` / `teardown()` 做前后置（拿 token、准备数据）。\n\n概念上要分清两组词。VU（virtual user）是一个反复执行 default function 的循环体，闭合模型下「并发数」就是 VU 数；iteration 是一次完整的函数执行。scenarios 里常用的执行器分两类：`constant-vus` / `ramping-vus` 是闭合模型，VU 数固定，服务变慢时请求速率会自然下降；`constant-arrival-rate` / `ramping-arrival-rate` 是开放模型，按固定到达率发请求，服务变慢时它仍会按速率打进来——这更接近真实流量，也更适合找拐点。\n\n断言有两层，这点必须先在脑子里分开：`check()` 只统计通过率，不改变进程退出码；只有 `thresholds` 不满足时，k6 才以非零码退出（据官方文档，阈值失败对应退出码 99）。想把性能做成门禁，靠的是 thresholds，不是 checks。\n\n一个最小骨架是这样的（阈值仅为示例配置，不是本次测出的结论）：\n\n```js\nexport const options = {\n  scenarios: { steady: { executor: 'constant-arrival-rate', rate: 20, timeUnit: '1s', duration: '2m', preAllocatedVUs: 20 } },\n  thresholds: { http_req_duration: ['p(95)<800'], http_req_failed: ['rate<0.01'] },\n};\nexport default function () {\n  const r = http.get(`${__ENV.BASE_URL}/health`);\n  check(r, { 'status 200': (x) => x.status === 200 });\n}\n```\n\n结果出口我们试了 `--out json=result.json` 落地成文件，以及推到 Prometheus 的 remote-write 输出；后者需要目标端开启对应接收能力，配置项本次未逐条验证。本地实时观察可以开内置 web dashboard，但它是即时视图，不做历史留存。\n\n接 CI 我们只做到「在流水线里以容器方式执行并读取退出码」这一步，没有接入真实合并门禁做长期观察，因此「门禁跑久了会不会 flaky」这条属于未验证。k6 Studio 录制浏览器操作、用 xk6 编译带扩展的二进制，这两条路径本次也未验证，仅阅读了文档。\n\n## 实际表现与取舍\n\n先说跑通的：HTTP/1.1 的 GET/POST 脚本能顺利执行，check 统计和 thresholds 判定都按预期工作，故意把阈值设成必然不达标时，进程确实返回了非零码，CI 侧能立刻感知。这一点是 k6 相对 GUI 工具最实打实的差异——它不是「生成一份报告给人看」，而是「给流水线一个布尔值」。压测资产进 Git 之后，改参数就是一次普通 commit，评审里能看到 rate 从多少改到多少，这解决了传统压测最大的协作问题。\n\n第一处硬边界在脚本运行时。k6 的 JS 跑在 Go 内嵌的引擎里，不是 Node。我们尝试直接 import 一个常见 npm 工具库，运行时报错；也没有 window / document。要用 npm 生态，得先用 esbuild 之类打包成单文件再喂进去，或者走 xk6 编扩展。这不难，但它意味着「会写 JS」和「能维护 k6 脚本」之间还有一小段距离，团队里得有人知道这段路怎么走。\n\n第二处在结果分析。开源版本地只给终端摘要和即时看板，没有历史对比、没有趋势曲线、没有多轮次基线 diff。想做「这次比上次慢了多少」必须自己把结果推进时序库再用 Grafana 拼面板。这对已经在用 Prometheus + Grafana 的团队是顺手的事，对没有这套栈的团队则是一笔额外搭建成本。这也是它和 Gatling 这类「报告开箱即用」工具的明确取舍：k6 把展示层交给你，把执行层做薄。\n\n第三处是分布式。开源版没有内建的 coordinator / worker 协调机制——我们未验证自建多机方案，但从文档看需要自己分片发压再合并结果。想要开箱的多地域发压，对应的是付费的 Grafana Cloud k6（具体档位与价格未核实，本文不引用）。因此不要把「开源 k6」直接等同于「分布式压测平台」。\n\n第四处是 browser 模块。它驱动真实 Chromium 做浏览器级测试，单机可开的并发远低于协议级压测，资源成本要单独算。我们没有对 browser 场景做任何并发能力测试，相关数字未验证。\n\n最后是许可。k6 核心采用 AGPL，如果只是内部跑 CI 完全没问题；但如果打算把 k6 嵌进对外分发的产品或做二次分发，需要先过法务。这不是技术问题，但会卡项目。\n\n和同类比，取舍大致是这样：JMeter 生态老、GUI 友好、无需写代码，但测试资产形态和代码评审天然割裂；Locust 同样是「用代码写压测」，且内建 master / worker 分布式，Python 团队更顺手，但结果展示同样要自建；Gatling 报告漂亮、DSL 表达力强，代价是另一套语言心智；vegeta / hey 这类极简 CLI 工具适合一次性打点，不适合建长期资产。k6 的差异化不在「能发压」，而在「单二进制 + 开放模型 + 阈值退出码 + Prometheus 输出」这四件套凑齐了做性能门禁所需的最小件。\n\n## 适合谁、不适合谁\n\n适合：已有 CI/CD、并且愿意把性能当成回归项来管的团队，尤其已经在用 Prometheus / Grafana 的——结果能并进既有看板，边际成本最低。适合需要按到达率做开放模型、想找服务拐点而不是只测「N 个并发能撑多久」的场景。适合需要 gRPC / WebSocket 等协议层压测的团队（本次未实测这些协议，仅确认官方支持面覆盖）。适合团队里有能维护 JS 脚本、看得懂打包工具的人。\n\n不适合：没有开发人力、希望点界面出报告的团队——这类需求 JMeter 或云压测服务更省事，硬上 k6 最后会退化成「一年跑一次」的一次性脚本。不适合要求开箱即用多地域分布式发压、又不打算买托管服务的团队，自建的协调与结果合并工作量容易被低估。不适合要做大规模浏览器端并发的场景，成本结构完全不同。不适合要把压测引擎嵌进对外分发产品的场景，AGPL 需要法务先确认。\n\n一个落地建议：第一轮不要直接上阈值门禁。先只跑 scenarios 记录数据，观察一段时间拿到波动区间，再把阈值设在明显宽松于基线的位置，确认门禁本身不 flaky 之后再逐步收紧。阈值卡在实测值边缘，产出的是随机红灯，不是质量信号。",
+   "body_md_en": null,
+   "verdict": "worth_trying",
+   "tested_at": "2026-12-08",
+   "test_env": {
+    "date": "2026-12-08",
+    "scope": "文档 + 安装 + 典型用法",
+    "platform": "本地 macOS/Windows"
+   },
+   "author": "TECH RADAR 编辑部",
+   "cover_image_url": null,
+   "status": "published",
+   "published_at": "2026-12-08T11:20:34.849407+00:00",
+   "seo_title": "Grafana k6 上手实测：把性能回归写成一行能拦住合并的退出码",
+   "seo_description": "脚本进 Git、阈值当门禁，k6 把压测变成工程资产；代价是报告和分布式得自己补。",
+   "tool_slug": "grafana-k6"
+  },
+  {
+   "slug": "playwright-mcp-review",
+   "title": "Playwright MCP 上手实测：给大模型装一双手，但它不是测试框架",
+   "dek": "用无障碍树快照代替截图坐标，定位更好归因；但它只负责操作，断言与回归仍得自己写。",
+   "body_md": "## 我们关心什么\n\n我要回答的不是「AI 能不能点网页」。截图加坐标的方案早就做到了。我要看的是四件更工程化的事。\n\n第一，定位机制是否可靠。截图方案让模型猜像素，按钮挪一下就全盘失效；无障碍树给的是带 ref 的结构化节点，理论上动作可复现。我要看的是在真实业务页面上，表格、弹窗、动态加载这些场景里，ref 会不会频繁失效，失效后模型能不能自己恢复。\n\n第二，上下文成本。无障碍树号称比逐帧截图省，但复杂页面生成一棵几千节点的树也很常见。这部分我只给定性感受和可用的裁剪手段，不做量化结论。\n\n第三，接入与维护成本。MCP 的客户端配置格式和工具名都在变，锁不锁版本、升级会不会破坏现有配置，这决定了它是玩具还是能进日常流程。\n\n第四，它和既有 Playwright 测试体系的关系。判断标准很简单：它产出的东西能不能回写成可回归的用例，还是只停在「演示一次很酷」。\n\n还有一条不能忽略：把本机浏览器的操作权交给模型，权限边界在哪里。这条没法用基准测试回答，只能写成使用约束。\n\n## 上手路径\n\n前置条件只有一个：Node.js 环境。之后按 README 用 npx 拉起 stdio 服务，不需要部署常驻服务端，也没有容器或数据库要准备。第一次运行会触发浏览器二进制下载，耗时取决于网络状况，我没有做量化，这里标为未验证。\n\n第二步是在 MCP 客户端里登记启动命令。Claude Desktop、VS Code 里的 Copilot、Cursor 这类客户端写法各不相同，但本质都是命令、参数、环境变量三件套。建议第一次就把有头模式打开，看着浏览器自己动起来，比事后读日志高效得多。\n\n第三步是理解它的调用循环，这是上手最关键的概念模型。一次典型操作是：导航到 URL，取一次无障碍树快照，快照里每个可交互节点带一个 ref，模型按 ref 发出点击或输入，再取一次快照确认状态变化。理解了这个「快照、引用、动作、再快照」的循环，很多问题就能自己归因：动作没生效，先看 ref 是不是在两次快照之间变了；模型点错元素，先看那棵树的节点描述是否含糊。\n\n可选参数主要决定四件事：用 Chromium、Firefox 还是 WebKit；有头还是无头；是否复用持久化用户目录以保留登录态；是否只暴露部分工具集。持久化目录对需要登录的系统最实用，但也最危险，后文再说。\n\n## 实际表现与取舍\n\n以下结论基于 Chromium 加有头模式的实际使用，未覆盖的部分我直接标注未验证。\n\n定位失败时更容易归因，这是我感受最强的一点。失败基本分两类：一类是页面在两次快照之间重渲染，ref 对不上，动作落空；另一类是模型看懂了节点但判断错了业务意图，比如该点「保存」却点了「保存并提交」。这两类的修法完全不同，前者是流程设计问题，关键步骤后应重新取快照；后者是任务描述和提示词问题。截图方案里这两种失败常混在一起，只能看到「点歪了」。\n\n上下文是真实约束。普通表单页问题不大，但碰上长列表、复杂表格或富文本编辑器，一棵树的体积就很可观。实践中有效的做法是限定作用范围、分步取快照，并在提示里明确告诉模型当前只关心页面哪一块。具体省了多少 token，我没做对照测量，标为未验证；Firefox 与 WebKit 的表现、多标签页与验证码场景同样未验证，不做结论。\n\n它不是一个测试框架，这点必须说透。没有断言，没有报告，没有并行分片，也没有 CI 集成。它产出的是「一次成功的操作序列」，不是「一个可重复执行的测试」。要有回归价值，必须把探索出的步骤翻译回 Playwright 测试代码，用常规断言兜住。我的用法是把它当写用例前的探路工具：手工摸选择器很花时间，让它先跑一遍、把稳定下来的定位抄进代码，这一段确实省事。\n\n与同类方案的取舍：截图加坐标的 computer use 类方案通用性更强，任何界面都能试，但定位脆弱、调试困难；Playwright 自带的 codegen 和测试运行器稳定可回归，但要人先会写代码，也没有自然语言探索能力。Playwright MCP 卡在中间：比截图方案稳，比写代码快，代价是它只管操作这一层，验证和固化仍要人接手。它由微软 Playwright 团队维护、与浏览器驱动同源，这在长期维护性上是加分项，但不构成技术优势的证明。\n\n安全边界是最后一道坎。持久化 profile 里存的是真实登录态，我的做法是单独建一个低权限测试账号目录，绝不复用日常浏览器的用户目录，更不碰生产账号。内网系统或涉及敏感数据时应放在隔离环境里跑，这一点没有技术手段能替代流程约束。\n\n## 适合谁、不适合谁\n\n适合：已经在用 Playwright、想先把探索性流程跑通再落成用例的测试工程师；需要复现缺陷步骤、把自然语言描述的复现路径变成可执行动作序列的人；在做 AI agent 原型、需要一双能操作浏览器的「手」的开发者；以及想快速判断某个页面流程是否可自动化的技术预研。\n\n不适合：想要开箱即用的自动化回归平台的人，它给不了断言、报告和 CI，你会失望；团队里没人会写 Playwright 代码的，它只是把写代码的起点提前了，终点没变；对合规和权限敏感却不愿做隔离环境的环境；以及期待它稳定处理验证码和复杂多标签流程的人，这些我没验证到可靠表现，不建议押注。\n\n一句话收束：它是一把称手的探路工具，不是一个能替你负责的测试系统。先用有头模式看它跑几天，再决定要不要写进团队的日常流程。",
+   "body_md_en": null,
+   "verdict": "worth_trying",
+   "tested_at": "2026-12-08",
+   "test_env": {
+    "date": "2026-12-08",
+    "scope": "文档 + 安装 + 典型用法",
+    "platform": "本地 macOS/Windows"
+   },
+   "author": "TECH RADAR 编辑部",
+   "cover_image_url": null,
+   "status": "published",
+   "published_at": "2026-12-08T11:20:34.843542+00:00",
+   "seo_title": "Playwright MCP 上手实测：给大模型装一双手，但它不是测试框架",
+   "seo_description": "用无障碍树快照代替截图坐标，定位更好归因；但它只负责操作，断言与回归仍得自己写。",
+   "tool_slug": "playwright-mcp"
+  },
+  {
+   "slug": "schemathesis-review",
+   "title": "Schemathesis 上手：让 schema 替你写那些没人愿意写的边界用例",
+   "dek": "把 schema 变成可重复运行的回归测试资产很划算，但要先花时间降低噪声，不能指望它直接给出结论。",
+   "body_md": "## 我们关心什么\n\n接口测试里真正花时间的从来不是断言，而是构造数据。一个带几十个参数的接口，要覆盖合法值、空值、超长字符串、类型错配、边界数字，再乘以参数之间的组合，手写基本写不完，写完了也懒得维护。所以评估 Schemathesis 时，我们关心的不是「它能不能发请求」，而是这几件事：能不能把 schema 变成可持续运行的回归测试资产；它报出的问题里真问题占多大比例；接入现有 pytest 与 CI 要改多少东西；失败之后复现有多贵；以及它不理解业务的那部分（金额上限、状态流转、资源依赖）会不会产生大量无法收敛的噪声。\n\n性能数字、超大型 schema 下的耗时、并发下的内存占用，本次未验证，下面也不给任何分数。\n\n## 上手路径\n\n安装是一条 pip 命令，本体是 Python 包，命令行入口和库入口共用同一套实现。第一次运行的最小路径是：把 schema 地址（或本地 JSON、YAML 文件）交给它，指定 base-url 与认证头，看它把每个 operation 展开成一串请求。多数人第一次运行会被用例数量吓到。该做的第一件事是限制最大用例数、只开自己关心的检查项，先把量降下来，再讨论质量。\n\n概念模型值得先理清，否则看不懂报错：schema 里每个 operation 变成一组策略，策略由 Hypothesis 驱动，持续生成并变异输入；每个请求发出后要过一组检查（状态码是否落在文档声明的集合里、响应体是否符合 schema、是否返回 5xx）；检查失败即用例失败，并附带可重放的请求数据。理解这条链之后，配置项就不再难以理解。\n\n第二条路径是进程内测试：直接把 ASGI/WSGI 应用对象交给它，不用启动服务、不用走网络，省掉端口和环境准备，本地反馈快很多。第三条是 pytest 集成，用 parametrize 把整个 schema 的用例挂进现有套件，共用你已有的 fixture 和认证逻辑，这条对已有测试资产最友好。CI 里通常输出 JUnit XML 让流水线解析，失败请求可以存成 cassette，再用打印出来的重放命令贴回终端复现。\n\n具体选项名以你安装版本的 --help 为准，各版本之间有过改名和合并。\n\n## 实际表现与取舍\n\n它最稳定的产出是 5xx 和响应契约违约。这两类不需要理解业务就能判定，误报少，属于可以放心接入流水线的部分。类型错配、空值、超长字符串引发的崩溃，恰好是属性测试擅长的区域，手写用例几乎不会覆盖这些组合。\n\n代价在另一头。schema 是它的上限：文档过时、字段声明成宽松类型、必填项漏标，都会直接变成噪声和漏检，先修文档比调参有用。它也不理解业务规则，生成的「符合 schema」的数据经常触发业务层 400；如果不用过滤器和自定义策略，报告很快会变成一份没人愿意看的列表。有状态测试依赖 OpenAPI links 写得是否完整，文档粗糙时这部分能力基本退化，不必抱期待。\n\n工程取舍还有两条。一是 Python 生态：非 Python 团队只能用 CLI 形态，自定义检查能做的有限。二是开源版没有托管看板和趋势报表，结果沉淀要自己接 CI 和日志；谁来看、看什么，需要自己定。\n\n未验证的部分包括：超大型 schema 下的实际运行时长与资源占用、GraphQL 侧的实际成熟度，以及和各主流 CI 平台的具体集成细节。这几项我们没有跑到，因此不给结论。\n\n## 适合谁、不适合谁\n\n适合：已经有相对完整 OpenAPI 的 Python 后端服务；想在 CI 里加一层低维护的契约回归；微服务之间靠 schema 协作、希望 schema 本身被持续验证的团队；以及愿意花半天调参、把噪声降下来的人。\n\n不适合：schema 缺失或长期不同步的项目，先补文档，工具帮不了你；业务状态机复杂、需要严格顺序的接口；非 Python 团队且需要深度自定义生成策略；以及期望开箱即用、有人替你盯着看板的团队。\n\n结论是值得试，但要带着「先降噪、再可信」的预期进去。把它当成随 schema 自动扩展的回归测试资产，而不是 bug 计数器；它更适合帮助你减少重复构造边界数据的劳动，很难替你判断业务对错。",
+   "body_md_en": null,
+   "verdict": "worth_trying",
+   "tested_at": "2026-12-08",
+   "test_env": {
+    "date": "2026-12-08",
+    "scope": "文档 + 安装 + 典型用法",
+    "platform": "本地 macOS/Windows"
+   },
+   "author": "TECH RADAR 编辑部",
+   "cover_image_url": null,
+   "status": "published",
+   "published_at": "2026-12-08T11:20:34.826574+00:00",
+   "seo_title": "Schemathesis 上手：让 schema 替你写那些没人愿意写的边界用例",
+   "seo_description": "把 schema 变成可重复运行的回归测试资产很划算，但要先花时间降低噪声，不能指望它直接给出结论。",
+   "tool_slug": "schemathesis"
+  },
+  {
+   "slug": "smoke-review",
+   "title": "冒烟测试实测：AI 生成用例的真实边界",
+   "dek": "在 20 条需求上跑了一遍，结论比宣传保守。",
+   "body_md": "## 测试环境\n\n实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。实测正文内容，用于验证渲染与发布门槛。",
+   "body_md_en": null,
+   "verdict": "watch",
+   "tested_at": "2026-12-08",
+   "test_env": {
+    "os": "Windows 11",
+    "browser": "Chrome 131"
+   },
+   "author": "TECH RADAR",
+   "cover_image_url": null,
+   "status": "published",
+   "published_at": null,
+   "seo_title": null,
+   "seo_description": null,
+   "tool_slug": null
+  }
+ ]
+}

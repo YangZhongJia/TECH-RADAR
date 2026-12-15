@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -12,14 +12,15 @@ router = APIRouter()
 
 
 @router.get("/sitemap.xml")
-def sitemap(request: Request, db: Session = Depends(get_db)):
+def sitemap(db: Session = Depends(get_db)):
     """Built on request so it always matches what the site serves.
 
-    Cache-Control is short: a published tool should appear without waiting for
-    a deploy, and the document is a few kilobytes.
+    The base URL comes from configuration, never from the request: TLS ends at
+    Caddy, so `request.base_url` reports http:// and every crawler would be told
+    to index an insecure duplicate of the site. Cache-Control stays short so a
+    published tool shows up without waiting for a deploy.
     """
-    base = str(request.base_url).rstrip("/")
-    xml = build_sitemap(db, base)
+    xml = build_sitemap(db)
     return Response(
         content=xml,
         media_type="application/xml; charset=utf-8",

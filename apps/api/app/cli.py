@@ -347,6 +347,15 @@ def _seed_date(value):
     return value
 
 
+def _seed_datetime(value):
+    if isinstance(value, str) and value:
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return value
+
+
 def seed_testing(file: str) -> dict:
     """Upsert tools and reviews from JSON as drafts. Never publishes.
 
@@ -430,6 +439,95 @@ def seed_testing(file: str) -> dict:
     }
 
 
+def import_testing(file: str) -> dict:
+    """Upsert the published testing channel from a JSON fixture.
+
+    The chat seed only carries skeleton rows, so a fresh deploy had an empty
+    /testing until someone filled 30 tools by hand. This importer restores the
+    reviewed content and keeps each row hidden: status is left as a draft so the
+    editorial gate still applies, unless the fixture row passes publish checks.
+    """
+    from app.db.models import TestingReview, TestingTool
+    from app.services.testing import review_publish_problems, tool_publish_problems
+
+    path = _seed_path(file)
+    if not path.exists():
+        raise FileNotFoundError(f"seed file not found: {path}")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    tools = payload.get("tools") or []
+    reviews = payload.get("reviews") or []
+    skipped: list[str] = []
+    created_tools = updated_tools = created_reviews = updated_reviews = 0
+    db = SessionLocal()
+    try:
+        for entry in tools:
+            slug = (entry.get("slug") or "").strip()
+            if not slug or entry.get("category_key") not in CATEGORY_NAMES:
+                skipped.append(f"tool:{slug or '?'}")
+                continue
+            data = {key: entry[key] for key in TOOL_SEED_FIELDS if key in entry}
+            for field in ("tested_at", "last_verified_at"):
+                if data.get(field):
+                    data[field] = _seed_date(data[field])
+            row = db.execute(select(TestingTool).where(TestingTool.slug == slug)).scalar_one_or_none()
+            if row is None:
+                row = TestingTool(slug=slug, **data)
+                db.add(row)
+                created_tools += 1
+            else:
+                for key, value in data.items():
+                    setattr(row, key, value)
+                updated_tools += 1
+            row.status = "draft"
+            if entry.get("status") == "published":
+                problems = tool_publish_problems(row)
+                if problems:
+                    skipped.append(f"tool:{slug}:{problems[0]}")
+                else:
+                    row.status = "published"
+        db.flush()
+
+        tool_ids = {row.slug: row.id for row in db.execute(select(TestingTool)).scalars().all()}
+        for entry in reviews:
+            slug = (entry.get("slug") or "").strip()
+            tool_slug = entry.get("tool_slug")
+            if not slug or not entry.get("title") or (tool_slug and tool_slug not in tool_ids):
+                skipped.append(f"review:{slug or '?'}")
+                continue
+            data = {key: entry[key] for key in REVIEW_SEED_FIELDS if key in entry}
+            if data.get("tested_at"):
+                data["tested_at"] = _seed_date(data["tested_at"])
+            row = db.execute(select(TestingReview).where(TestingReview.slug == slug)).scalar_one_or_none()
+            if row is None:
+                row = TestingReview(slug=slug, status="draft", **data)
+                db.add(row)
+                created_reviews += 1
+            else:
+                for key, value in data.items():
+                    setattr(row, key, value)
+                updated_reviews += 1
+            row.tool_id = tool_ids.get(tool_slug)
+            row.status = "draft"
+            if entry.get("status") == "published":
+                problems = review_publish_problems(row)
+                if problems:
+                    skipped.append(f"review:{slug}:{problems[0]}")
+                else:
+                    row.status = "published"
+                    if row.published_at is None:
+                        row.published_at = _seed_datetime(entry.get("published_at"))
+        db.commit()
+    finally:
+        db.close()
+    return {
+        "tools_created": created_tools,
+        "tools_updated": updated_tools,
+        "reviews_created": created_reviews,
+        "reviews_updated": updated_reviews,
+        "skipped": skipped,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     configure_logging()
     parser = argparse.ArgumentParser(prog="techradar")
@@ -479,6 +577,8 @@ def main(argv: list[str] | None = None) -> int:
     sitemap.add_argument("--output", default="../web/public/sitemap.xml")
     seed_testing_cmd = sub.add_parser("seed-testing", help="upsert testing tools and reviews as drafts")
     seed_testing_cmd.add_argument("--file", default="docs/seed/testing_tools.json")
+    import_testing_cmd = sub.add_parser("import-testing", help="upsert published testing content from a JSON fixture")
+    import_testing_cmd.add_argument("--file", default="docs/seed/testing_channel_published.json")
 
     args = parser.parse_args(argv)
 
@@ -634,6 +734,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "seed-testing":
         print(json.dumps(seed_testing(args.file), ensure_ascii=False))
+        return 0
+    if args.command == "import-testing":
+        print(json.dumps(import_testing(args.file), ensure_ascii=False))
         return 0
     if args.command == "backfill-owner-avatars":
         import time

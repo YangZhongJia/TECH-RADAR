@@ -263,3 +263,19 @@ def test_draft_tool_detail_is_not_public():
         response = client.get("/api/v1/testing/tools/definitely-not-a-published-slug")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_published_fixture_carries_the_whole_channel():
+    # A fresh deploy only had the skeleton seed, so /testing was empty until
+    # someone filled every row by hand. This fixture is what `import-testing`
+    # loads; it must stay complete and published.
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    payload = json.loads((root / "docs/seed/testing_channel_published.json").read_text(encoding="utf-8"))
+    assert len(payload["tools"]) == 30
+    assert len(payload["reviews"]) == 5
+    assert all(t["status"] == "published" for t in payload["tools"])
+    assert all(r["status"] == "published" for r in payload["reviews"])
+    assert all(t["editor_score"] is not None and t["verdict"] for t in payload["tools"])
