@@ -326,16 +326,20 @@ REVIEW_SEED_FIELDS = (
 
 
 def _seed_path(file: str) -> Path:
-    """Resolve the seed file from cwd, then from the repo root.
+    """Resolve a seed file from cwd, then by walking up from this module.
 
     The documented invocation runs inside `apps/api`, while the file lives in
-    the root `docs/` tree -- both spellings should work.
+    the root `docs/` tree. Walking every parent also covers images where this
+    module sits directly under the root, which made parents[3] raise IndexError.
     """
     path = Path(file)
     if path.is_absolute() or path.exists():
         return path
-    fallback = Path(__file__).resolve().parents[3] / path
-    return fallback if fallback.exists() else path
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / path
+        if candidate.exists():
+            return candidate
+    return path
 
 
 def _seed_date(value):

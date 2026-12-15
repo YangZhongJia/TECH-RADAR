@@ -279,3 +279,12 @@ def test_published_fixture_carries_the_whole_channel():
     assert all(t["status"] == "published" for t in payload["tools"])
     assert all(r["status"] == "published" for r in payload["reviews"])
     assert all(t["editor_score"] is not None and t["verdict"] for t in payload["tools"])
+
+
+def test_seed_path_walks_parents_without_indexing_past_root(tmp_path):
+    # In the api image the module lives at /srv/app/cli.py, so a fixed
+    # parents[3] raised IndexError before any seed command could run.
+    from app.cli import _seed_path
+
+    assert _seed_path("docs/seed/testing_channel_published.json").exists()
+    assert _seed_path(str(tmp_path / "missing.json")).name == "missing.json"
